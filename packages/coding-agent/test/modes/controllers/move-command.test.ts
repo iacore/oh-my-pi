@@ -287,7 +287,19 @@ describe("CommandController /move", () => {
 		},
 	);
 
-	it.each(["cancelled picker", "empty path", "missing parent", "declined creation", "streaming"] as const)(
+	it("moves immediately while a turn is streaming", async () => {
+		await withDirs(async (sourceDir, targetDir) => {
+			const { ctx, state } = createMoveContext(sourceDir);
+			ctx.session.isStreaming = true;
+			await new CommandController(ctx).handleMoveCommand(targetDir);
+			expect(state.movedTo).toBe(targetDir);
+			expect(ctx.applyCwdChange).toHaveBeenCalledWith(targetDir, expect.objectContaining({ restore: false }));
+			expect(ctx.showWarning).not.toHaveBeenCalled();
+			expect(ctx.present).toHaveBeenCalled();
+		});
+	});
+
+	it.each(["cancelled picker", "empty path", "missing parent", "declined creation"] as const)(
 		"preserves the session and BTW state when /move is cancelled or rejected on %s",
 		async rejection => {
 			await withDirs(async sourceDir => {
@@ -298,10 +310,8 @@ describe("CommandController /move", () => {
 					"empty path": '""',
 					"missing parent": path.join(targetDir, "nested"),
 					"declined creation": targetDir,
-					streaming: targetDir,
 				}[rejection];
 				if (rejection === "declined creation") ctx.showHookConfirm = vi.fn(async () => false);
-				if (rejection === "streaming") Object.defineProperty(ctx.session, "isStreaming", { value: true });
 				await new CommandController(ctx).handleMoveCommand(targetPath);
 
 				if (rejection === "declined creation") expect(await withBtwSessionMove.mock.results[0]?.value).toBe(false);

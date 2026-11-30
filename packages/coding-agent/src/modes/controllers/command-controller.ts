@@ -1719,13 +1719,11 @@ export class CommandController {
 	 * If the target directory does not exist, the user is asked whether to create
 	 * it. The active session file and artifacts are moved into the target
 	 * directory's session bucket so `/resume` from that directory can find it.
+	 *
+	 * Runs mid-turn too: the move commits immediately and the running turn's
+	 * later tool calls resolve against the new working directory.
 	 */
 	async handleMoveCommand(targetPath?: string): Promise<void> {
-		if (this.ctx.session.isStreaming) {
-			this.ctx.showWarning("Wait for the current response to finish or abort it before moving.");
-			return;
-		}
-
 		let input: string | undefined = targetPath?.trim() || undefined;
 
 		// No argument in TUI mode: open the path autocomplete overlay.
