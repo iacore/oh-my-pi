@@ -10,7 +10,20 @@
 #             unavailable, already in progress, or has failed for that same
 #             generation — never blocking, never running a stale artifact.
 #   ts        always `bun src/cli.ts` (the pre-cache-tuned dev loop; also forced
-#             when PI_TIMING is set, since the module timer is a preload).
+#             when PI_TIMING carries the `modules`/`full` tokens, since the
+#             module timer is a preload).
+#
+# `OMP_BUILD_ONLY=1` builds (or verifies) the artifact and exits without
+# launching: 0 when the artifact is current, 1 when it cannot be built. The
+# AoT builder `scripts/omp-aot` drives it so the expensive compile happens
+# ahead of a launch instead of on top of one.
+#
+# Ctrl-C while a launch is waiting for its build means "stop making me wait",
+# not "throw the compile away": the compile runs in a detached copy of this
+# script in build-request mode (its own session, so the terminal's SIGINT never
+# reaches it), the interrupt takes the launcher off the wait, and the launch
+# runs from source at once while the artifact finishes in the background. A
+# SIGTERM (how `scripts/omp-aot` cancels the build in flight) still drops it.
 #
 # The compiled binary embeds its own runtime and autoloads no bunfig/tsconfig/
 # .env, so it needs neither the empty-directory dance below nor the preload
@@ -49,7 +62,11 @@ timing_preload=$scripts_dir/../../utils/src/module-timer.ts
 
 artifact=$pkg_dir/dist/omp
 build_log=$pkg_dir/dist/omp-build.log
-lock_dir=$pkg_dir/dist/.omp-build.lock
+# A detached builder's own output: the terminal may already be running omp when
+# it finishes, so nothing it prints may reach the terminal.
+launch_log=$pkg_dir/dist/omp-launch.log
+lock_file=$pkg_dir/dist/.omp-build.lock # symlink whose target is the owner pid
+build_child_file=$pkg_dir/dist/.omp-build-child.pid
 state=$pkg_dir/dist/omp-launch.state
 
 launch_dir=${OMP_DEV_LAUNCH_DIR:-${HOME}/.omp/.dev-cwd}
@@ -66,6 +83,19 @@ if [ "${OMP_JITDUMP:-}" = 1 ]; then
 	export BUN_JSC_useJITDump BUN_JSC_jitDumpDirectory
 fi
 
+# Build-and-exit mode; see the header.
+build_only=${OMP_BUILD_ONLY:-}
+
+# Plain timing measures startup without source instrumentation. Match whole
+# tokens, using the same option separators as the timing report: only the
+# `modules` and `full` modes add the module-timer preload, so only they need the
+# source path (`PI_TIMING=plain` and friends still run the compiled artifact).
+sep='[,:;+[:space:]]'
+timing_modules=
+case ",${PI_TIMING:-}," in
+	*${sep}modules${sep}* | *${sep}full${sep}*) timing_modules=1 ;;
+esac
+
 # Herdr 0.7.5 validates the foreground process name. The macOS shell can
 # preserve OMP's identity while still running the development CLI through Bun.
 run_identity() {
@@ -76,6 +106,10 @@ run_identity() {
 }
 
 launch_source() {
+	if [ -n "$build_only" ]; then
+		echo "omp: cannot produce the compiled CLI on this checkout (source-only fallback)" >&2
+		exit 1
+	fi
 	# Bun reads bunfig.toml from the *current* directory at startup, so start it
 	# empty and let the preload shim restore $PWD inside the process. Only this
 	# path needs it: the compiled binary autoloads no bunfig and must keep the
@@ -84,91 +118,275 @@ launch_source() {
 	OMP_LAUNCH_CWD=$PWD
 	export OMP_LAUNCH_CWD
 	cd "$launch_dir"
-	# Plain timing measures startup without source instrumentation. Match whole
-	# tokens, using the same option separators as the timing report: only the
-	# `modules` and `full` modes add the module-timer preload.
-	sep='[,:;+[:space:]]'
-	case ",${PI_TIMING:-}," in
-	*${sep}modules${sep}* | *${sep}full${sep}*)
+	if [ -n "$timing_modules" ]; then
 		run_identity bun --preload "$preload" --preload "$timing_preload" "$cli" "$@"
-		;;
-	esac
+	fi
 	run_identity bun --preload "$preload" "$cli" "$@"
-}
-
-run_compiled() {
-	run_identity "$artifact" "$@"
 }
 
 # Newest mtime of the native addon the build embeds; BSD and GNU stat differ.
 addon_mtime() {
 	set -- "$repo_root"/packages/natives/native/pi_natives.*.node
-	if [ ! -e "$1" ]; then
+	[ -e "$1" ] || {
 		echo 0
 		return
-	fi
+	}
 	stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0
-}
-
-artifact_mtime() {
-	stat -c %Y "$artifact" 2>/dev/null || stat -f %m "$artifact" 2>/dev/null || echo 0
 }
 
 # Everything the build output depends on, in one cheap line. Any tracked change
 # to the checkout (pull, merge, edit, stage) moves at least one field; untracked
 # scratch files do not, so creating a note or a `.codegraph/` index no longer
 # forces a rebuild of an artifact they cannot affect.
+#
+# Build outputs are excluded: `bun run build` writes
+# `packages/stats/src/embedded-client.generated.txt` and resets it afterwards, so
+# a build that is killed between the two (cancelled AoT build, Ctrl-C, OOM)
+# leaves it dirty — counting that as a source change would make the next
+# successful build record a generation that is stale the moment it finishes, and
+# the launch after it would rebuild the 76 s artifact again.
+#
+# The working-tree *content* is hashed too: `status --porcelain` only names the
+# dirty paths, so a second edit to an already-dirty file (the normal state of a
+# checkout being worked on) would leave the generation unchanged and keep a
+# stale artifact. `difft` is this box's `diff.external`, hence `--no-ext-diff`;
+# the pair costs ~20 ms.
+bun --version >/dev/null 2>&1 || launch_source "$@"
 generation() {
 	{
 		bun --version
 		git -C "$repo_root" rev-parse HEAD 2>/dev/null || echo nogit
-		git -C "$repo_root" status --porcelain --untracked-files=no 2>/dev/null
+		git -C "$repo_root" status --porcelain --untracked-files=no -- . \
+			':(exclude)packages/stats/src/embedded-client.generated.txt' \
+			':(exclude)packages/coding-agent/src/export/html/tool-views.generated.js' 2>/dev/null
+		git -C "$repo_root" diff --no-ext-diff HEAD -- . \
+			':(exclude)packages/stats/src/embedded-client.generated.txt' \
+			':(exclude)packages/coding-agent/src/export/html/tool-views.generated.js' 2>/dev/null | cksum
 		addon_mtime
 	} | cksum
 }
 
-if ! bun --version >/dev/null 2>&1; then
-	launch_source "$@"
-fi
-if [ "${OMP_LAUNCH_MODE:-auto}" = ts ] || [ -n "${PI_TIMING:-}" ]; then
-	launch_source "$@"
-fi
-if ! git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
-	launch_source "$@"
-fi
+[ "${OMP_LAUNCH_MODE:-auto}" = ts ] && launch_source "$@"
+[ -n "$timing_modules" ] && launch_source "$@"
+git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1 || launch_source "$@"
 
 mkdir -p "$pkg_dir/dist"
 generation=$(generation)
 recorded=$(cat "$state" 2>/dev/null || true)
 
+run_compiled() {
+	run_identity "$artifact" "$@"
+}
+
+# A build is a tree (`bun run build` -> `bun scripts/build-binary.ts` -> the
+# generators), so killing the recorded pid alone leaves compilers running that
+# could land an artifact after a newer build did. Walk and stop the whole tree.
+tree_of() {
+	ps -eo pid=,ppid= | awk -v root="$1" '
+		{ kids[$2] = kids[$2] " " $1 }
+		END {
+			n = 0; q[++n] = root
+			while (n > 0) {
+				p = q[n--]; print p
+				m = split(kids[p], c, " ")
+				for (i = 1; i <= m; i++) if (c[i] != "") q[++n] = c[i]
+			}
+		}'
+}
+
+alive_any() {
+	for p in $1; do
+		[ -r "/proc/$p/stat" ] && return 0
+	done
+	return 1
+}
+
+stop_tree() {
+	tree=$(tree_of "$1")
+	kill -s TERM $tree 2>/dev/null || true
+	i=0
+	while [ "$i" -lt 30 ] && alive_any "$tree"; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	if alive_any "$tree"; then
+		kill -s KILL $tree 2>/dev/null || true
+	fi
+}
+
+# One builder at a time; a launcher takes the source path instead of waiting,
+# a build request waits — it has nothing else to do. The recorded pid lets a
+# builder killed outright (SIGKILL, OOM) leave a lock that the next one clears
+# instead of blocking every future build forever; the orphaned `bun run build`
+# that such a kill leaves behind is stopped first, so two compiles never write
+# the artifact (the build also renames into place atomically, so even a
+# survivor cannot leave a half-written binary).
+reap_orphan_build() {
+	orphan=$(cat "$build_child_file" 2>/dev/null || true)
+	rm -f "$build_child_file"
+	case $orphan in
+	'' | *[!0-9]*) return 0 ;;
+	esac
+	[ -r "/proc/$orphan/cmdline" ] || return 0
+	tr '\0' ' ' <"/proc/$orphan/cmdline" | grep -q 'bun run build' || return 0
+	echo "omp: stopping an orphaned build tree (pid $orphan) left by a killed launcher" >&2
+	stop_tree "$orphan"
+}
+
+lock_owner_live() {
+	owner=$(readlink "$lock_file" 2>/dev/null || true)
+	case $owner in
+	'' | *[!0-9]*) return 1 ;;
+	esac
+	[ -r "/proc/$owner/cmdline" ] && tr '\0' ' ' <"/proc/$owner/cmdline" | grep -q 'scripts/omp '
+}
+
+# The lock is a symlink whose target is the owner's pid. `ln -s` either creates
+# it or fails, and the owner is readable the instant it exists — a `mkdir` lock
+# has a window where the directory exists with no pid inside, which another
+# launcher reads as a dead lock and clears.
+take_lock() {
+	ln -s "$$" "$lock_file" 2>/dev/null && return 0
+	# A directory here is the previous lock format; drop it and try again.
+	if [ -d "$lock_file" ]; then
+		rm -rf "$lock_file"
+		ln -s "$$" "$lock_file" 2>/dev/null && return 0
+	fi
+	# Liveness by cmdline, not `kill -0`: a zombie still answers `kill -0`, and a
+	# recycled pid would make the lock permanent. Only a live dev launcher
+	# (`scripts/omp ` — not `scripts/omp.ts`) holds this lock.
+	lock_owner_live && return 1
+	reap_orphan_build
+	rm -f "$lock_file"
+	ln -s "$$" "$lock_file" 2>/dev/null && return 0
+	return 1
+}
+
+# Stop a compile orphaned by a launcher that was killed outright *before* the
+# artifact is trusted — including on the fresh-artifact path, which never takes
+# the lock. Left alone, that orphan finishes later and renames a binary built
+# from an older tree over the current one while the recorded generation still
+# claims the newer tree, which is silent staleness rather than a failed build.
+if ! lock_owner_live; then
+	reap_orphan_build
+	rm -rf "$lock_file"
+fi
+
 # Fresh artifact for this generation: run it.
 if [ -x "$artifact" ] && [ "$recorded" = "$generation ok" ]; then
+	[ -n "$build_only" ] && exit 0
 	run_compiled "$@"
 fi
 
 # Already tried and failed for this generation: do not pay the build again.
-if [ "$recorded" = "$generation failed" ]; then
+# A build request, unlike a launch, is an explicit "try again".
+if [ "$recorded" = "$generation failed" ] && [ -z "$build_only" ]; then
 	launch_source "$@"
 fi
 
-# One builder at a time; everyone else takes the source path instead of waiting.
-if ! mkdir "$lock_dir" 2>/dev/null; then
+# A build this launcher does not own: `setsid -w` runs the build-request copy of
+# this script in a session of its own and waits for it, so the terminal's Ctrl-C
+# reaches only the launcher. Without `setsid` (macOS) a build cannot outlive the
+# interrupt, and Ctrl-C keeps its old meaning of cancelling it.
+detached_build=
+setsid -w true >/dev/null 2>&1 && detached_build=1
+
+build_child=
+stop_build() {
+	# A cancellation drops the build for good (omp-aot's SIGTERM, a closed
+	# terminal); a builder left behind by Ctrl-C keeps its own lock instead.
+	if [ -n "$build_child" ]; then
+		stop_tree "$build_child"
+	fi
+	rm -f "$build_child_file"
+	exit 143
+}
+background_build() {
+	if [ -z "$detached_build" ] || [ -z "$build_child" ]; then
+		stop_build
+	fi
+	echo "omp: build continues in the background (pid $build_child); running from source" >&2
+	launch_source "$@"
+}
+
+if [ -z "$build_only" ]; then
+	# A live builder on this checkout means the compile is already in flight:
+	# run from source instead of queueing a launch behind the artifact.
+	lock_owner_live && launch_source "$@"
+	echo "omp: building the compiled CLI (sources changed since the last build)..." >&2
+	: >"$launch_log"
+	if [ -n "$detached_build" ]; then
+		setsid -w env OMP_BUILD_ONLY=1 sh "$self" </dev/null >>"$launch_log" 2>&1 &
+	else
+		env OMP_BUILD_ONLY=1 sh "$self" </dev/null >>"$launch_log" 2>&1 &
+	fi
+	build_child=$!
+	trap 'background_build "$@"' 2
+	trap 'stop_build' 1 15
+	build_status=0
+	wait "$build_child" || build_status=$?
+	build_child=
+	trap - 1 2 15
+	if [ "$build_status" -eq 0 ]; then
+		run_compiled "$@"
+	fi
+	echo "omp: build failed; running from source" >&2
+	tail -n 15 "$build_log" >&2 || true
 	launch_source "$@"
 fi
-trap 'rmdir "$lock_dir" 2>/dev/null || true' 0 1 2 15
 
+# Build request: `scripts/omp-aot` drives this mode, and the launch path above
+# spawns it. This process, not its caller, owns the lock and the recorded
+# generation, so a launcher that walks away cannot leave a build holding a lock
+# nobody releases or a generation nobody records.
+if ! take_lock; then
+	echo "omp: another build holds the lock; waiting for it..." >&2
+	waited=0
+	while ! take_lock; do
+		if [ "$waited" -ge 1200 ]; then
+			echo "omp: build lock still held after 600s; giving up" >&2
+			exit 1
+		fi
+		sleep 0.5
+		waited=$((waited + 1))
+	done
+fi
+# The EXIT trap owns the lock for the build-request path: `stop_build` above
+# clears the build tree and lets this one release it.
+trap 'rm -f "$lock_file" 2>/dev/null || true' 0
+trap stop_build 1 2 15
 echo "omp: building the compiled CLI (sources changed since the last build)..." >&2
 build_started=$(date +%s)
-if (cd "$pkg_dir" && bun run build) >"$build_log" 2>&1 && [ -x "$artifact" ] && [ "$(artifact_mtime)" -ge "$build_started" ]; then
+(cd "$pkg_dir" && exec bun run build) >"$build_log" 2>&1 &
+build_child=$!
+echo "$build_child" >"$build_child_file"
+build_status=0
+wait "$build_child" || build_status=$?
+build_child=
+rm -f "$build_child_file"
+if [ "$build_status" -eq 0 ] && { [ ! -x "$artifact" ] || [ "$(stat -c %Y "$artifact" 2>/dev/null || stat -f %m "$artifact")" -lt "$build_started" ]; }; then
+	build_status=1
+fi
+if [ "$build_status" -eq 0 ]; then
 	echo "$generation ok" >"$state"
-	rmdir "$lock_dir" 2>/dev/null || true
+	rm -f "$lock_file" 2>/dev/null || true
 	trap - 0 1 2 15
-	run_compiled "$@"
+	exit 0
+fi
+
+rm -f "$lock_file" 2>/dev/null || true
+trap - 0 1 2 15
+
+# A build killed by a signal was cancelled — by a newer `scripts/omp-aot`
+# request, by Ctrl-C, by the OOM killer. Recording it as `failed` would make the
+# next launch skip the rebuild and run from source, so leave the recorded state
+# alone and let the caller decide.
+if [ "$build_status" -ge 128 ]; then
+	echo "omp: build interrupted by signal $((build_status - 128)); recorded state unchanged" >&2
+	exit "$build_status"
 fi
 
 echo "$generation failed" >"$state"
 tail -n 15 "$build_log" >&2 || true
-echo "omp: build failed; running from source" >&2
-rmdir "$lock_dir" 2>/dev/null || true
-trap - 0 1 2 15
-launch_source "$@"
+echo "omp: build failed" >&2
+exit 1
