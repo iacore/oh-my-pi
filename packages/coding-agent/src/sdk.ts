@@ -374,7 +374,7 @@ import {
 	resolveToolCallIntent,
 } from "./job-widgets";
 import { createBrowserPrelude } from "./tools/browser/host-prelude";
-import { isMCPToolName, normalizeToolNames, presentationOrder } from "./tools/builtin-names";
+import { isMCPToolName, isShellToolName, normalizeToolNames, presentationOrder } from "./tools/builtin-names";
 import { createRatchetPrelude } from "./ratchet/prelude-definition";
 import { createArchivePrelude } from "./archive/prelude-definition";
 import { ToolContextStore } from "./tools/context";
@@ -4265,7 +4265,10 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			toolCommandHostAvailable(builtInRegistryToolNames, name => extensionRunner.hasNativeTool(name));
 		const syncToolCommandState = (): void => {
 			const wanted =
-				!restrictToolNames && cfgToolsCommands.get(settings) && toolRegistry.has("bash") && commandHostAvailable();
+				!restrictToolNames &&
+				cfgToolsCommands.get(settings) &&
+				[...toolRegistry.keys()].some(isShellToolName) &&
+				commandHostAvailable();
 			if (wanted === (toolSession.toolCommands !== undefined)) return;
 			if (wanted) {
 				toolSession.toolCommands = createToolCommandState(toolSession, toolRegistry, builtInRegistryToolNames);
@@ -4897,7 +4900,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 		// Tools run as commands inside the `bash` tool, so mounting engages only
 		// when `bash` starts enabled and a tool that can run them is still there.
 		const commandTransportActive =
-			toolSession.toolCommands !== undefined && commandHostAvailable() && initialToolNames.includes("bash");
+			toolSession.toolCommands !== undefined && commandHostAvailable() && initialToolNames.some(isShellToolName);
 		if (toolSession.toolCommands) {
 			const topLevelToolNames: string[] = [];
 			const mountedNames: string[] = [];
@@ -5892,7 +5895,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 						!explicitlyRequested &&
 						toolSession.toolCommands !== undefined &&
 						commandHostAvailable() &&
-						enabled.includes("bash") &&
+						enabled.some(isShellToolName) &&
 						isMountableAsToolCommand(liveTool);
 					const nextMounted = shouldMount
 						? mounted.includes(name)

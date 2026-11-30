@@ -1,7 +1,7 @@
 ## MCP Tool Commands
 
 {% if tools %}
-Run each as a command with the bash tool.{% if hasCatalogOnlyTools %} Commands with a summary: run `<command> --help` before first use.{% endif %}
+Run each as a command with the `{{shellToolRef}}` tool.{% if hasCatalogOnlyTools %} Commands with a summary: run `<command> --help` before first use.{% endif %}
 {% for tool in tools %}
 - {{ tool.mcpToolName }} → `{{ tool.path }}`{% if tool.summary %} — {{ tool.summary }}{% endif %}
 {% endfor %}

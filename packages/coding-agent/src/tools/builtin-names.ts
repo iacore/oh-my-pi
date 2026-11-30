@@ -3,6 +3,7 @@ import type { AgentTool } from "@oh-my-pi/pi-agent-core";
 export const BUILTIN_TOOL_NAMES = [
 	"read",
 	"bash",
+	"fish",
 	"cd",
 	"edit",
 	"ast_grep",
@@ -46,7 +47,8 @@ export const BUILTIN_TOOL_HELP: Record<BuiltinToolName, BuiltinToolHelp> = {
 	read: { summary: "Read files, directories, URLs, archives, and databases", defaultState: "on" },
 	edit: { summary: "Edit files in place", defaultState: "on" },
 	write: { summary: "Create or overwrite files", defaultState: "on" },
-	bash: { summary: "Execute shell commands", defaultState: "on" },
+	bash: { summary: "Execute shell commands", defaultState: "off" },
+	fish: { summary: "Run commands in the fish shell", defaultState: "detected", detectedWhen: "`fish` is on PATH" },
 	cd: { summary: "Change the session's working directory", defaultState: "on" },
 	grep: { summary: "Search file contents by regex", defaultState: "on" },
 	glob: { summary: "Find files by glob pattern", defaultState: "on" },
@@ -144,4 +146,13 @@ export function toolWireName(registry: ReadonlyMap<string, AgentTool>, name: str
 /** MCP tool names carry the `mcp__<server>_<tool>` prefix minted by `createMCPToolName`. */
 export function isMCPToolName(name: string): boolean {
 	return name.startsWith("mcp__");
+}
+
+/**
+ * Whether `name` is the shell tool in any of its dialects: `bash` (the embedded
+ * bash engine) or `fish` (every command parsed by fish). Callers that key
+ * behavior to "the shell tool" MUST use this, never a bare `=== "bash"`.
+ */
+export function isShellToolName(name: string): boolean {
+	return name === "bash" || name === "fish";
 }

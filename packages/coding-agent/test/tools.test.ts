@@ -1297,22 +1297,39 @@ describe("Coding Agent Tools", () => {
 			expect(result.isError).toBe(true);
 		});
 
-		it("intercepts commands with default patterns, none for an explicit empty list, and custom patterns", async () => {
+		it("redirects intercepted commands to the dedicated tool, keeps an explicit empty list, and runs custom matches", async () => {
+			const readCalls: Array<Record<string, unknown>> = [];
+			const fakeRead = {
+				name: "read",
+				label: "Read",
+				execute: async (_toolCallId: string, args: Record<string, unknown>) => {
+					readCalls.push(args);
+					return { content: [{ type: "text", text: "redirected file contents" }] };
+				},
+			} as unknown as AgentTool;
 			const run = (patterns: unknown[] | undefined, command: string, toolNames: string[]) =>
-				toolWith(BashTool, {
-					"bashInterceptor.enabled": true,
-					...(patterns && { "bashInterceptor.patterns": patterns }),
-				}).execute("bash", { command }, undefined, undefined, createTestToolContext(toolNames));
+				toolWith(
+					BashTool,
+					{ "bashInterceptor.enabled": true, ...(patterns && { "bashInterceptor.patterns": patterns }) },
+					{ getToolByName: name => (name === "read" ? fakeRead : undefined) },
+				).execute("bash", { command }, undefined, undefined, createTestToolContext(toolNames));
 
-			await expect(run(undefined, "cat test.txt", ["read"])).rejects.toThrow(
-				/Use the `read` tool instead of cat\/head\/tail/,
-			);
+			// The interceptor no longer refuses: the call is routed to its dedicated
+			// tool (or run by the shell), and neither path asks for permission.
+			const redirected = await run(undefined, "cat test.txt", ["read"]);
+			expect(readCalls).toEqual([{ path: "test.txt" }]);
+			expect(getTextOutput(redirected)).toContain("redirected file contents");
 
 			put("allow-empty.txt", "empty means empty\n");
 			expect(getTextOutput(await run([], "cat allow-empty.txt", ["read"]))).toContain("empty means empty");
 
 			const custom = { pattern: "^\\s*customcmd\\s+", tool: "grep", message: "Use the `grep` tool for customcmd." };
-			await expect(run([custom], "customcmd foo", ["grep"])).rejects.toThrow(/Use the `grep` tool for customcmd\./);
+			// `customcmd` matches the rule but has no exact mapping onto `grep`, so the
+			// shell runs it — and reports the shell's own failure, not a policy message.
+			const customResult = await run([custom], "customcmd foo", ["grep"]);
+			expect(customResult.isError).toBe(true);
+			expect(getTextOutput(customResult)).toContain("customcmd");
+			expect(getTextOutput(customResult)).not.toContain("Use the `grep` tool for customcmd.");
 		});
 
 		it("should resolve local:// destination paths for mv commands", async () => {

@@ -1109,6 +1109,9 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions = {}):
 		? customSystemPromptTemplate
 		: (resolvedSystemPromptTemplate ?? systemPromptTemplate);
 	const environment = getEnvironmentInfo();
+	// The shell tool the model can actually call: `fish` when it is active, else
+	// `bash`, else none. Prompts key shell guidance to this, never to a bare name.
+	const shellTool = toolNames.includes("fish") ? "fish" : toolNames.includes("bash") ? "bash" : "";
 	const data = {
 		systemPromptCustomization: effectiveSystemPromptCustomization,
 		customPrompt: resolvedCustomPrompt,
@@ -1119,6 +1122,8 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions = {}):
 		inlineToolDescriptors,
 		toolListMode,
 		toolRefs,
+		shellTool,
+		shellToolRef: shellTool === "" ? "" : (toolRefs[shellTool] ?? shellTool),
 		environment,
 		contextFiles: promptContextFiles,
 		agentsMdSearch: { files: agentsMdFiles },

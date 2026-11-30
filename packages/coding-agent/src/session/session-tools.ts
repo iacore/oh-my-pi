@@ -39,7 +39,7 @@ import toolCommandMountNoticePrompt from "../prompts/system/tool-command-mount-n
 import toolRosterNoticePrompt from "../prompts/system/tool-roster-notice.md" with { type: "text" };
 import evalPreludeGuidePrompt from "../prompts/tools/eval-prelude-first-call.md" with { type: "text" };
 import { type BuildSystemPromptResult, toolReadsSkillUris } from "../system-prompt";
-import { isMCPToolName, normalizeToolNames, presentationOrder } from "../tools/builtin-names";
+import { isMCPToolName, isShellToolName, normalizeToolNames, presentationOrder } from "../tools/builtin-names";
 import {
 	approvalRestrictions,
 	denyError,
@@ -1275,7 +1275,7 @@ export class SessionTools {
 					const restrictions = approvalRestrictions(this.#host.settings, this.#host.sessionManager.getCwd());
 					// A restricted call is approved per call: a remembered ACP answer never covers it.
 					let cacheable = restrictedFolderReason(target, args, restrictions) === undefined;
-					if (target.name === "bash") {
+					if (isShellToolName(target.name)) {
 						const explicitAutoApprove = this.#isExplicitAutoApproveMode();
 						const { approvalMode, userPolicies } = resolveApprovalFromContext({
 							autoApprove: this.#autoApprove,
@@ -1307,7 +1307,7 @@ export class SessionTools {
 					// persisted ACP grant; inner handlers may mutate `args` in place.
 					const approvedCtx = (ctx ? { ...ctx, acpApprovedArgs: structuredCloneJSON(args) } : ctx) as never;
 					const command =
-						target.name === "bash" && args && typeof args === "object" && !Array.isArray(args)
+						isShellToolName(target.name) && args && typeof args === "object" && !Array.isArray(args)
 							? stringProperty(args, "command")
 							: undefined;
 					const commandContent = command
@@ -1427,7 +1427,7 @@ export class SessionTools {
 									toolCallId,
 									toolName: target.name,
 									title: permissionIntent.title,
-									...(target.name === "bash" ? { kind: "execute" } : {}),
+									...(isShellToolName(target.name) ? { kind: "execute" } : {}),
 									status: "pending",
 									rawInput: args,
 									...(commandContent ? { content: commandContent } : {}),
@@ -1525,7 +1525,7 @@ export class SessionTools {
 		const commandTransportActive =
 			this.#toolCommands !== undefined &&
 			toolCommandHostAvailable(this.#builtInToolNames, this.#hasNativeTool) &&
-			selectedTools.some(({ name }) => name === "bash");
+			selectedTools.some(({ name }) => isShellToolName(name));
 		const isPresentationPinned = (name: string): boolean =>
 			this.#presentationPinnedToolNames?.has(name) === true || this.#runtimeSelectedToolNames?.has(name) === true;
 		// The setting, not a pin, decides MCP presentation: eval namespaces replace

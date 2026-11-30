@@ -2,6 +2,7 @@ import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
 import type { ToolCall } from "@oh-my-pi/pi-ai";
 import { lexMarkdown } from "@oh-my-pi/pi-tui/text/markdown/lexer";
 import type { Token, Tokens } from "@oh-my-pi/pi-utils/marked";
+import { isShellToolName } from "../../../tools/builtin-names";
 
 /** A runnable command found in the transcript. */
 export interface LastCommand {
@@ -41,7 +42,7 @@ function extractEvalCode(args: unknown): { code: string; language: string } | un
 
 /** Runnable command carried by a `bash`/`eval` tool call, if any. */
 export function commandFromToolCall(tc: ToolCall): LastCommand | undefined {
-	if (tc.name === "bash" && typeof tc.arguments.command === "string") {
+	if (isShellToolName(tc.name) && typeof tc.arguments.command === "string") {
 		return { kind: "bash", code: tc.arguments.command, language: "bash" };
 	}
 	if (tc.name === "eval") {

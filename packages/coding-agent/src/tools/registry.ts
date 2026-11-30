@@ -55,8 +55,15 @@ import { AskTool } from "./ask";
 import { AstEditTool } from "./ast-edit";
 import { AstGrepTool } from "./ast-grep";
 import { BashTool } from "./bash";
+import { createFishTool } from "./fish";
 import { CdTool } from "./cd";
-import { type BuiltinToolName, type HiddenToolName, normalizeToolName, normalizeToolNames } from "./builtin-names";
+import {
+	type BuiltinToolName,
+	type HiddenToolName,
+	isShellToolName,
+	normalizeToolName,
+	normalizeToolNames,
+} from "./builtin-names";
 import { type CheckpointState, CheckpointTool, type CompletedRewindState, RewindTool } from "./checkpoint";
 import { ContextNotesTool, NewContextTool } from "./context-notes";
 import { DebugTool } from "./debug";
@@ -105,7 +112,7 @@ import {
 	cfgWebSearchEnabled,
 } from "./settings";
 import { cfgAutolearnEnabled } from "../autolearn/settings";
-import { cfgBashEnabled } from "../exec/settings";
+import { cfgBashEnabled, cfgFishEnabled } from "../exec/settings";
 import { cfgEditMode } from "../edit/settings";
 import { cfgCompactionExperimentalContextManagement } from "../session/context-settings";
 import { cfgPythonInterpreter } from "../eval/settings";
@@ -600,6 +607,7 @@ export const BUILTIN_TOOLS: Record<BuiltinToolName, ToolFactory> = {
 	read: s => new ReadTool(s),
 	security_scan: s => new SecurityScanTool(s),
 	bash: s => new BashTool(s),
+	fish: createFishTool,
 	cd: s => new CdTool(s),
 	edit: s => new EditTool(s),
 	ast_grep: s => new AstGrepTool(s),
@@ -815,6 +823,7 @@ async function buildBuiltinToolPlan(
 		// Without an edit tool, bash is the remaining way to modify existing files.
 		if (name === "edit") return !editDisabled;
 		if (name === "bash") return editDisabled || cfgBashEnabled.get(session.settings);
+		if (name === "fish") return editDisabled || cfgFishEnabled.get(session.settings);
 		if (name === "eval") return allowEval;
 		if (name === "debug") return cfgDebugEnabled.get(session.settings);
 		if (name === "todo")
@@ -963,7 +972,7 @@ export async function createTools(
 	// later SDK assembly could populate. Explicitly requested built-ins keep
 	// their top-level presentation.
 	const toolCommandsEnabled =
-		!restrictToolNames && cfgToolsCommands.get(session.settings) && tools.some(tool => tool.name === "bash");
+		!restrictToolNames && cfgToolsCommands.get(session.settings) && tools.some(tool => isShellToolName(tool.name));
 	let presentedSpecialTool = false;
 	if (toolCommandsEnabled) {
 		const mountBuiltinTools = requestedTools === undefined;

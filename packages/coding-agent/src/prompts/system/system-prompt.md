@@ -84,7 +84,7 @@ Most FS/bash tools resolve these; path selectors: `read` docs.{% if "read" in to
 
 {% if mountedCommands %}
 # Tool Commands
-The commands documented below (not the Tool Inventory above) run inside `{{ toolRefs.bash | default("bash") }}`: `<tool-name> <positional> [--flag value]`; `<tool-name> --help` prints usage derived from its schema.
+The commands documented below (not the Tool Inventory above) run inside `{{ shellToolRef }}`: `<tool-name> <positional> [--flag value]`; `<tool-name> --help` prints usage derived from its schema.
 Raw JSON arguments object: `-j '<json>'`, `@file`, or `-` (stdin); bad arguments exit 2 with a usage hint.
 {{toolCommandDocs}}
 {% endif %}
@@ -121,7 +121,7 @@ Every turn costs seconds: batch independent reads, searches, and edits into the 
 {% if encourageEdits %}
 {% if "edit" in tools %}
 <critical>
-Content-addressed file edits: MUST use `{{toolRefs.edit}}`{% if "bash" in tools or "eval" in tools %}; NEVER sed/perl/python for them. Mechanical bulk or encoding transforms `{{toolRefs.edit}}` cannot express (one pattern across many files, line endings, encoding, whitespace): scripts allowed{% endif %}.
+Content-addressed file edits: MUST use `{{toolRefs.edit}}`{% if shellTool or "eval" in tools %}; NEVER sed/perl/python for them. Mechanical bulk or encoding transforms `{{toolRefs.edit}}` cannot express (one pattern across many files, line endings, encoding, whitespace): scripts allowed{% endif %}.
 </critical>
 {% endif %}
 {% endif %}
@@ -137,7 +137,7 @@ NEVER open guessed files.{% if "find" in tools %} Read `{{toolRefs.find}}` hits 
 - Path from an import or config? Resolve it from the file holding it, not cwd. NEVER scan `/`, `~`, or ancestors of the project for it.
 
 {% if ovnfs %}
-{% if "bash" in tools %}
+{% if shellTool %}
 # Separate checkouts
 Need a second copy of a folder (risky experiment, another branch, tests or review beside the user's work)? MUST use an ovnfs checkout, not git worktree add, git clone or cp -r, unless the user asks for those:
 - `cd <folder> && {{ovnfs}} new --name <name>` (lowercase a-z0-9._-) prints only the checkout's path, in about a second: the folder as it is now, uncommitted edits, untracked files and build dirs included. --rev <rev> starts tracked files at a commit or branch instead, without in-flight edits (to verify your patch); ignored build dirs stay.
