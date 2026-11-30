@@ -1866,6 +1866,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 				const wallTimeStart = performance.now();
 				try {
 					const result = await executeBash(options.command, {
+						shellOverride: this.#shell,
 						cwd: options.commandCwd,
 						env: options.sessionEnv,
 						minimize: !nativeShapingOff(this.session),
