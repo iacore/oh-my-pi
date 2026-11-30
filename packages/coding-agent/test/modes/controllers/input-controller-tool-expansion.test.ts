@@ -3,6 +3,7 @@ import { KeybindingsManager } from "@oh-my-pi/pi-coding-agent/config/keybindings
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { InputController } from "@oh-my-pi/pi-coding-agent/modes/controllers/input-controller";
 import { cfgDisplayToolActivity } from "@oh-my-pi/pi-coding-agent/modes/settings";
+import { cfgHideThinkingBlock } from "@oh-my-pi/pi-coding-agent/session/settings";
 import type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
 
 describe("InputController tool output expansion", () => {
@@ -20,6 +21,38 @@ describe("InputController tool output expansion", () => {
 		new InputController(ctx).toggleToolOutputExpansion();
 		expect(ctx.toolOutputExpanded).toBe(expanded);
 		expect(showStatus).toHaveBeenCalledWith(status);
+	});
+});
+
+describe("InputController combined detail fold", () => {
+	it("folds thinking and tool detail together, persists both, and unfolds back", () => {
+		const settings = Settings.isolated();
+		const replayHistory = vi.fn();
+		const showStatus = vi.fn();
+		const ctx = {
+			toolActivity: "detailed",
+			toolOutputExpanded: true,
+			hideThinkingBlock: false,
+			viewSession: { thinkingLevel: "high" },
+			settings,
+			shell: { host: { replayHistory } },
+			showStatus,
+		} as unknown as InteractiveModeContext;
+		const controller = new InputController(ctx);
+
+		controller.toggleDetailFold();
+		expect(ctx.hideThinkingBlock).toBe(true);
+		expect(ctx.toolActivity).toBe("concise");
+		expect(ctx.toolOutputExpanded).toBe(false);
+		expect(cfgHideThinkingBlock.get(settings)).toBe(true);
+		expect(cfgDisplayToolActivity.get(settings)).toBe("concise");
+		expect(showStatus).toHaveBeenLastCalledWith("Details: folded");
+
+		controller.toggleDetailFold();
+		expect(ctx.hideThinkingBlock).toBe(false);
+		expect(ctx.toolActivity).toBe("detailed");
+		expect(ctx.toolOutputExpanded).toBe(true);
+		expect(showStatus).toHaveBeenLastCalledWith("Details: expanded");
 	});
 });
 

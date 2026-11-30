@@ -702,6 +702,10 @@ export class InputController {
 			this.toggleThinkingBlockVisibility();
 			return true;
 		}
+		if (km.matches(key, "app.display.toggleDetail")) {
+			this.toggleDetailFold();
+			return true;
+		}
 		if (km.matches(key, "app.history.search")) {
 			this.ctx.showHistorySearch();
 			return true;
@@ -3256,6 +3260,26 @@ export class InputController {
 		// Every live block (and the `!`/`$` runs queued while the agent streams) follows the flag;
 		// blocks already committed to terminal history keep their committed presentation.
 		this.ctx.toolOutputExpanded = expanded;
+	}
+
+	/** `app.display.toggleDetail`: fold thinking and tool output behind one key. */
+	toggleDetailFold(): void {
+		const collapsed = !(this.ctx.hideThinkingBlock && this.ctx.toolActivity === "concise");
+		// A stored thinking preference is only rewritten while thinking is on, the
+		// same guard the lone thinking toggle applies.
+		const thinkingOff =
+			((this.ctx.viewSession ?? this.ctx.session)?.thinkingLevel ?? ThinkingLevel.Off) === ThinkingLevel.Off;
+		if (!thinkingOff) {
+			this.ctx.hideThinkingBlock = collapsed;
+			cfgHideThinkingBlock.set(this.ctx.settings, collapsed);
+		}
+		const activity = collapsed ? "concise" : "detailed";
+		this.ctx.toolActivity = activity;
+		cfgDisplayToolActivity.set(this.ctx.settings, activity);
+		this.ctx.toolOutputExpanded = !collapsed;
+		// An explicit display gesture: rebuild terminal history so retired rows follow.
+		this.ctx.shell.host?.replayHistory();
+		this.ctx.showStatus(collapsed ? "Details: folded" : "Details: expanded");
 	}
 
 	toggleThinkingBlockVisibility(): void {

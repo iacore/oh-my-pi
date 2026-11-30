@@ -13,6 +13,7 @@ interface AppKeybindings {
 	"app.display.reset": true;
 	"app.thinking.cycle": true;
 	"app.thinking.toggle": true;
+	"app.display.toggleDetail": true;
 	"app.model.cycleForward": true;
 	"app.model.cycleBackward": true;
 	"app.model.select": true;
@@ -118,6 +119,10 @@ export const KEYBINDINGS = {
 	"app.thinking.toggle": {
 		defaultKeys: "ctrl+t",
 		description: "Toggle thinking mode",
+	},
+	"app.display.toggleDetail": {
+		defaultKeys: "ctrl+h",
+		description: "Fold or unfold thinking and tool detail together",
 	},
 	"app.model.cycleForward": {
 		defaultKeys: "ctrl+p",
