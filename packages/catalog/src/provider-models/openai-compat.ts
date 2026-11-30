@@ -71,6 +71,7 @@ import { isXiaomiTokenPlanKey } from "../wire/xiaomi-token-plan";
 import { type AdvertisedReasoning, stripBorrowedEffortCompat, withAdvertisedEfforts } from "./advertised-reasoning";
 import { createBundledReferenceMap, createReferenceResolver, toModelSpec } from "./bundled-references";
 import { getDefaultModelDiscoveryBaseUrl, resolveModelCacheProviderId } from "./cache-provider-id";
+import { normalizeLithosAiBaseUrl } from "../wire/lithosai";
 import { getClinePassModelMetadata } from "./cline-pass";
 import type { ModelManagerConfig } from "./descriptor-types";
 import { filterModelsDevCatalogRows } from "./models-dev-policies";
@@ -5531,6 +5532,23 @@ export function verdaModelManagerOptions(config?: SimpleProviderConfig): ModelMa
 		dynamicModelsAuthoritative: true,
 		requireApiKey: true,
 		mapModel: mapWithBundledReference,
+	});
+}
+
+/** LithosAI: the organization's `/v1/models` roster is the whole catalog; rows carry no limits or tariffs. */
+export function lithosAiModelManagerOptions(config?: ProviderConfig): ModelManagerOptions<"openai-completions"> {
+	const apiKey = config?.apiKey;
+	const baseUrl = normalizeLithosAiBaseUrl(config?.baseUrl);
+	return createOpenAICompatibleModelManagerOptions({
+		api: "openai-completions",
+		providerId: "lithosai",
+		baseUrl,
+		apiKey,
+		config,
+		requireApiKey: true,
+		withoutBundledReferences: true,
+		cacheProviderId: resolveModelCacheProviderId("lithosai", { apiKey, baseUrl }),
+		dynamicModelsAuthoritative: true,
 	});
 }
 

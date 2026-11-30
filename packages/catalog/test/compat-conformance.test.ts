@@ -25,6 +25,7 @@ const RUNTIME_ONLY_PROVIDERS = new Set([
 	"singularityapi-tech",
 	"otari",
 	"arkanecloud",
+	"lithosai",
 	"bifrost",
 	"modal",
 	// KDL seeds served at runtime (factory-droid `bundle="never"`; the others gain rows at the next regen).

@@ -6,6 +6,7 @@ import { CURSOR_DEFAULT_BASE_URL } from "../wire/cursor";
 import { type AccountScope, factoryDroidModelCacheProviderId } from "../wire/factory-droid";
 import { PERSONAL_GITHUB_COPILOT_BASE_URL } from "../wire/github-copilot";
 import { decodeKiroCredential, kiroCredentialCacheScope } from "../wire/kiro";
+import { LITHOSAI_API_BASE_URL, normalizeLithosAiBaseUrl } from "../wire/lithosai";
 import { normalizeModalBaseUrl } from "../wire/modal";
 import {
 	SINGULARITYAPI_DEV_API_BASE_URL,
@@ -40,6 +41,9 @@ const CREDENTIAL_SCOPED_MODEL_CACHE_PROVIDERS: Readonly<Record<string, true>> = 
 	// is authoritative, so a shared namespace would serve one workspace's ids,
 	// prices, and limits to another workspace's key for the full TTL.
 	otari: true,
+	// LithosAI's roster is "the models your organization can call": two keys from
+	// different organizations need not see the same ids.
+	lithosai: true,
 	// LiteLLM virtual keys have different /v1/models rosters on the same proxy.
 	litellm: true,
 	// Kiro's namespace is scoped per login route (OAuth) or per key and region
@@ -99,6 +103,8 @@ export function getDefaultModelDiscoveryBaseUrl(providerId: string): string | un
 			return "https://console.arkanecloud.com/api/v2";
 		case "otari":
 			return Bun.env.OTARI_BASE_URL?.trim() || OTARI_US_BASE_URL;
+		case "lithosai":
+			return LITHOSAI_API_BASE_URL;
 		case "refuseless":
 			return "https://api.refuseless.com/v1";
 		case "bifrost":
@@ -266,6 +272,16 @@ export function resolveModelCacheProviderId(providerId: string, options: ModelCa
 			const baseUrl = normalizeModalBaseUrl(options.baseUrl ?? Bun.env.MODAL_BASE_URL);
 			const scope = `${options.apiKey ?? ""}\u0000${baseUrl}`;
 			return `modal:models-v1:${Bun.hash(scope).toString(36)}`;
+		}
+		case "lithosai": {
+			// The roster is organization-scoped, and a self-hosted engine publishes
+			// its own. Both call paths must land on one namespace: the registry
+			// hydrates this provider with the raw configured endpoint, while
+			// discovery hashes the `/v1`-suffixed one, so both normalize through
+			// `normalizeLithosAiBaseUrl`.
+			const baseUrl = normalizeLithosAiBaseUrl(options.baseUrl ?? LITHOSAI_API_BASE_URL);
+			const scope = `${options.apiKey ?? ""}\u0000${baseUrl}`;
+			return `${providerId}:models-v1:${Bun.hash(scope).toString(36)}`;
 		}
 		case "litellm": {
 			const baseUrl = (options.baseUrl ?? getDefaultModelDiscoveryBaseUrl(providerId)!).trim().replace(/\/+$/, "");
