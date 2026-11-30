@@ -88,6 +88,13 @@ describe("managed-skills discovery", () => {
 		expect(skills.filter(skill => skill.name === "dup").map(skill => skill.source)).toEqual([source]);
 	});
 
+	it("surfaces a managed skill whose frontmatter name is non-ASCII", async () => {
+		await writeSkill("managed", "hanzi-holder", "name: 般若理趣分\ndescription: 講法。");
+		const { skills } = await load();
+		const hanzi = skills.find(skill => skill.name === "般若理趣分");
+		expect(hanzi?.source).toBe("omp-managed:user");
+	});
+
 	it("never lets a managed skill take the bare name of a collided authored skill", async () => {
 		for (const location of ["native", "custom", "managed"] as const) await writeSkill(location, "foo");
 		const { skills } = await load({ custom: true });

@@ -200,6 +200,11 @@ describe("managed-skills primitives", () => {
 		expect(sanitizeSkillName("  Demo-Skill ")).toBe("demo-skill");
 	});
 
+	it("sanitizeSkillName accepts names in any script and still rejects escapes", () => {
+		expect(sanitizeSkillName("般若理趣分")).toBe("般若理趣分");
+		for (const bad of ["..", "a\\b", "<evil>", "a`b"]) expect(() => sanitizeSkillName(bad)).toThrow();
+	});
+
 	it("toSkillFrontmatter round-trips a description with a quote + newline through parseFrontmatter", () => {
 		const content = `${toSkillFrontmatter("demo", 'has a "quote"\nand newline')}\nbody`;
 		const { frontmatter } = parseFrontmatter(content, { source: "test" });
@@ -208,6 +213,12 @@ describe("managed-skills primitives", () => {
 	});
 
 	describe("writeManagedSkill", () => {
+		it("writes and re-parses a non-ASCII-named skill", async () => {
+			await write("create", "般若理趣分", "# 般若理趣分", "講法時用。");
+			const { frontmatter } = await parseSkill("般若理趣分");
+			expect(frontmatter.name).toBe("般若理趣分");
+		});
+
 		it("creates a parseable SKILL.md, rejects a duplicate create, and overwrites on update", async () => {
 			await write("create", "foo", "# Foo\noriginal", "When to foo.");
 			const { frontmatter, body } = await parseSkill("foo");
