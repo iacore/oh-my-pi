@@ -1542,6 +1542,13 @@ export class InteractiveMode implements InteractiveModeContext {
 		subagentEventBus?: EventBus,
 	) {
 		this.session = session;
+		// A tool-driven move (`cd`) relocates the session itself; only the mode
+		// knows about the status line, the terminal title, and the todo panel.
+		session.onCwdChanged = async newCwd => {
+			setSessionTerminalTitle(session.sessionManager.getSessionName(), newCwd);
+			this.updateEditorBorderColor();
+			await this.reloadTodos();
+		};
 		this.sessionManager = session.sessionManager;
 		this.settings = session.settings;
 		this.#ownsStartedUi = frame?.shell.host !== undefined;
