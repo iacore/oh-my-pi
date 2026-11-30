@@ -6,9 +6,11 @@
 #   auto      run the standalone binary at packages/coding-agent/dist/omp,
 #             rebuilding it only when the checkout's source generation moves
 #             (git HEAD / tracked-dirty set / Bun version / the embedded native
-#             addon). Falls back to the source path whenever the build is
-#             unavailable, already in progress, or has failed for that same
-#             generation — never blocking, never running a stale artifact.
+#             addon). A launch that finds a build already running waits for it
+#             and runs the artifact it produces; Ctrl-C stops the wait and runs
+#             from source. Falls back to the source path when the build is
+#             unavailable or has failed for this generation — never running a
+#             stale artifact.
 #   ts        always `bun src/cli.ts` (the pre-cache-tuned dev loop; also forced
 #             when PI_TIMING carries the `modules`/`full` tokens, since the
 #             module timer is a preload).
@@ -309,10 +311,50 @@ background_build() {
 	launch_source "$@"
 }
 
+# Wait for a build another launcher or `scripts/omp-aot` is running on this
+# checkout. A second launch must see the artifact that build is producing, not
+# a source run beside it; Ctrl-C means "stop making me wait" and runs source.
+wait_build_owner() {
+	echo "omp: a build is already running; waiting for it to finish..." >&2
+	wait_interrupted=
+	trap 'wait_interrupted=1' 2
+	waited=0
+	while lock_owner_live; do
+		if [ -n "$wait_interrupted" ]; then
+			trap - 2
+			echo "omp: stopped waiting for the build; running from source" >&2
+			launch_source "$@"
+		fi
+		if [ "$waited" -ge 1200 ]; then
+			trap - 2
+			echo "omp: the running build is still going after 600s; running from source" >&2
+			launch_source "$@"
+		fi
+		# A signal-interrupted sleep returns 130; the trap above owns the decision.
+		sleep 0.5 || true
+		waited=$((waited + 1))
+	done
+	trap - 2
+}
+
 if [ -z "$build_only" ]; then
-	# A live builder on this checkout means the compile is already in flight:
-	# run from source instead of queueing a launch behind the artifact.
-	lock_owner_live && launch_source "$@"
+	# A build already in flight owns the artifact: wait it out, then trust only
+	# a result recorded for the generation this launch computed. Waiting here
+	# also prevents a second compile of the same tree.
+	if lock_owner_live; then
+		wait_build_owner "$@"
+		generation=$(generation)
+		recorded=$(cat "$state" 2>/dev/null || true)
+		if [ -x "$artifact" ] && [ "$recorded" = "$generation ok" ]; then
+			run_compiled "$@"
+		fi
+		if [ "$recorded" = "$generation failed" ]; then
+			echo "omp: the build that was running failed; running from source" >&2
+			launch_source "$@"
+		fi
+		# Otherwise it built another generation (the tree moved while it ran):
+		# fall through and build this one.
+	fi
 	echo "omp: building the compiled CLI (sources changed since the last build)..." >&2
 	: >"$launch_log"
 	if [ -n "$detached_build" ]; then
