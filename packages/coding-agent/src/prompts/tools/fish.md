@@ -12,6 +12,9 @@ Fish syntax, never bash's:
 - Globs expand in arguments; `**` recurses and `{a,b}` lists alternatives.
 
 File work stays out of command strings: `grep`, `cat`, `head`, `tail`, `less` and `more` belong to the dedicated search and read tools, which honour `.gitignore`, return whole files or exact line ranges, and answer in one call. Where a command string must search anyway (a remote host over `ssh`, or a pipeline no tool expresses), use `rg`, never `grep`.
+{% if bashInterceptorEnabled %}
+The shell interceptor replaces an exact, reproducible simple command with `read`, `grep` or `glob`: `cat FILE` runs as a read. Any other match is refused with `Tool "fish" is blocked by tool policy`, and a compound line loses every segment with it. You MUST keep `cat`, `head`, `tail`, `grep`, `rg`, `find`, `fd`, `sed -i`, `perl -i`, `echo >` and `printf >` out of a command string beside other work, and MUST split them into separate calls. A stage that reads the pipe on stdin is exempt (`… | grep PAT`); the stage producing it is not.
+{% endif %}
 
 Chain commands with `;` or `&&` only for pure execution (builds, tests, version control, package managers); reads, searches, listings and edits are parallel tool calls, not steps in one shell string.
 
