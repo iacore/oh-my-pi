@@ -29,6 +29,7 @@ import type { ProcReadDetails } from "../tools/details/proc-render";
 import procPromptDoc from "../prompts/internal-urls/proc.md" with { type: "text" };
 import procReferenceDoc from "../prompts/internal-urls/proc-reference.md" with { type: "text" };
 import type { ToolSession } from "../tools";
+import { shellJobBadge } from "../tools/builtin-names";
 import type {
 	InternalResource,
 	InternalUrl,
@@ -100,6 +101,15 @@ function runningJobOfAgent(jobs: readonly AsyncJob[], agentId: string): AsyncJob
 	return jobs.find(job => job.status === "running" && job.agentId === agentId && job.id !== agentId);
 }
 
+/**
+ * A job row's `[badge]`: its kind, except a shell job, which names the shell
+ * tool that ran it (`fish` when that is the session's shell), so a row never
+ * advertises a tool the model cannot call.
+ */
+function jobTypeLabel(session: ToolSession, type: AsyncJob["type"]): string {
+	return shellJobBadge(name => session.isToolActive?.(name) === true, type);
+}
+
 /** A job's status as listed: a running job still waiting for its execution slot (a spawn behind `task.maxConcurrency`) is `queued`. */
 function jobState(job: AsyncJob): string {
 	return job.status === "running" && job.queued ? "queued" : job.status;
@@ -147,12 +157,20 @@ async function streamsResource(
 				: undefined;
 		if (kind) throw new Error(`${id} is ${kind}; it has no streams. Read proc://${id} for its output.`);
 		const evicted = session.asyncJobManager?.getEvictedJob(id, { ownerId: session.getAgentId?.() ?? undefined });
-		throw new Error(evicted ? `No streams kept: ${describeEvictedJob(evicted)}` : `Background job not found: ${id}`);
+		throw new Error(
+			evicted
+				? `No streams kept: ${describeEvictedJob(
+						evicted,
+						Date.now(),
+						shellJobBadge(name => session.isToolActive?.(name) === true, evicted.type),
+					)}`
+				: `Background job not found: ${id}`,
+		);
 	}
 	const streams = job.process?.streams;
 	if (!streams)
 		throw new Error(
-			`proc://${id} has no streams: only bash jobs record their \`|\` stages and redirected files. Read proc://${id} for its output.`,
+			`proc://${id} has no streams: only shell jobs record their \`|\` stages and redirected files. Read proc://${id} for its output.`,
 		);
 	if (stream === undefined) {
 		const rows = streams.list().map(info => {
@@ -241,7 +259,7 @@ export class ProcProtocolHandler implements ProtocolHandler {
 							: `in ${formatDuration(job.endTime - job.startTime)}`;
 					const progress = runningTaskProgressSuffix(snapshots[index], { duration: false });
 					const intent = job.intent ? `${job.intent} — ` : "";
-					return `${job.id} [${job.type}] ${jobState(job)} ${duration} — ${intent}${job.label.replace(/\s+/g, " ")}${progress}`;
+					return `${job.id} [${jobTypeLabel(session, job.type)}] ${jobState(job)} ${duration} — ${intent}${job.label.replace(/\s+/g, " ")}${progress}`;
 				}),
 				...runningAgentsOutsideJobs(session).map(
 					agent =>
@@ -274,7 +292,7 @@ export class ProcProtocolHandler implements ProtocolHandler {
 		if (job) {
 			const snapshot = snapshotJobs(session, [job])[0];
 			const lines = [
-				`${job.id} [${job.type}] — ${jobState(job)} — ${job.intent ? `${job.intent} — ` : ""}${job.label}${runningTaskProgressSuffix(snapshot, { duration: true })}`,
+				`${job.id} [${jobTypeLabel(session, job.type)}] — ${jobState(job)} — ${job.intent ? `${job.intent} — ` : ""}${job.label}${runningTaskProgressSuffix(snapshot, { duration: true })}`,
 			];
 			if (job.resultText) lines.push(job.resultText);
 			if (job.errorText) lines.push(`Error: ${job.errorText}`);
@@ -304,7 +322,8 @@ export class ProcProtocolHandler implements ProtocolHandler {
 				{ agents: [agent] },
 			);
 		const evicted = session.asyncJobManager?.getEvictedJob(id, { ownerId: session.getAgentId?.() ?? undefined });
-		if (evicted) return textResource(url, describeEvictedJob(evicted));
+		if (evicted)
+			return textResource(url, describeEvictedJob(evicted, Date.now(), jobTypeLabel(session, evicted.type)));
 		if (servicesError)
 			throw new Error(`Background job or service not found: ${id} (services unavailable: ${servicesError})`);
 		throw new Error(`Background job or service not found: ${id}`);
@@ -397,7 +416,16 @@ export class ProcProtocolHandler implements ProtocolHandler {
 		const evicted = manager?.getEvictedJob(id, { ownerId });
 		if (evicted) {
 			return {
-				content: [{ type: "text", text: `Nothing to cancel: ${describeEvictedJob(evicted)}` }],
+				content: [
+					{
+						type: "text",
+						text: `Nothing to cancel: ${describeEvictedJob(
+							evicted,
+							Date.now(),
+							shellJobBadge(name => session.isToolActive?.(name) === true, evicted.type),
+						)}`,
+					},
+				],
 				details: { proc: { op: "cancel", jobs: [], cancelled: [{ id, status: "already_completed" }] } },
 			};
 		}

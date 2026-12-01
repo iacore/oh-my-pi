@@ -10,7 +10,7 @@ Structural code search via ast-grep. Use when syntax shape matters more than tex
 - C++ expression-statement calls need trailing `;`: `ns::doThing($ARG);`, `$CALLEE($ARG);`.
 - TS: tolerate annotations — `async function $NAME($$$ARGS): $_ { $$$BODY }`.
 - Declaration forms are distinct — `function foo`, method `foo()`, `const foo = () => {}`; search the right form before concluding absence.
-- Loosest existence check: `pat: "executeBash"` with narrow `path`.
+- Loosest existence check: `pat: "executeCommand"` with narrow `path`.
 </instruction>
 
 <critical>

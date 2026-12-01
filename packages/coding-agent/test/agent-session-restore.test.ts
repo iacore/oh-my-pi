@@ -222,7 +222,7 @@ describe("AgentSession.restoreInterruptedTurn (omp --restore)", () => {
 			expect(replayedText()).toContain(text);
 			expect(proc.content).toContain(text);
 		}
-		expect(proc.content).toContain("bg_1 [bash] — failed");
+		expect(proc.content).toContain("bg_1 [shell] — failed");
 		expect(replayedText()).toContain(`Label: ${label}`);
 		expect(proc.content).toContain(label);
 		expect(`${replayedText()}${proc.content}`).not.toContain("EOF_SENTINEL");

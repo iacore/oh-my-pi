@@ -1,5 +1,5 @@
 <system-reminder>
-Your bash calls left {{count}} process{{ "es" if plural }} running:
+Your shell calls left {{count}} process{{ "es" if plural }} running:
 {% for process in processes %}
 - pid {{ process.pid }} ({{ process.kind }}, started {{ process.age }} ago): `{{ process.command }}`
 {% endfor %}

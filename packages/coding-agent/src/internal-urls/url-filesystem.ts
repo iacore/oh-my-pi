@@ -1045,7 +1045,7 @@ export class InternalUrlFilesystem {
 		return new UrlFsError(
 			"EROFS",
 			node.spec.write?.via === "handler"
-				? `${scheme}:// takes only whole writes (a bash redirect or the write tool): ${node.url}`
+				? `${scheme}:// takes only whole writes (a shell redirect or the write tool): ${node.url}`
 				: `${scheme}:// is read-only: ${node.url}`,
 		);
 	}

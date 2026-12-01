@@ -168,7 +168,7 @@ describe("proc:// background jobs", () => {
 		try {
 			expect(manager.getJob(id)).toBeUndefined();
 			const read = await protocol.resolve(parseProc(id), { session });
-			expect(read.content).toContain("bg_98 [bash] completed");
+			expect(read.content).toContain("bg_98 [shell] completed");
 			expect(read.content).toContain("its result reached you");
 			expect(read.content).toContain("cleared when your session was reset");
 			const kill = await protocol.write(parseProc(`${id}/kill`), "", { session });
@@ -200,7 +200,7 @@ describe("proc:// background jobs", () => {
 			await expect(protocol.resolve(parseProc())).rejects.toThrow("requires a tool session");
 			await expect(protocol.write(parseProc(`${id}/kill`), "")).rejects.toThrow("requires a tool session");
 			const list = await protocol.resolve(parseProc(), { session });
-			expect(list.content).toContain(`${id} [bash] running`);
+			expect(list.content).toContain(`${id} [shell] running`);
 			expect(list.content).not.toContain("other-job");
 			expect(list.details?.proc?.jobs).toMatchObject([{ id, status: "running" }]);
 			await expect(protocol.resolve(parseProc("other-job"), { session })).rejects.toThrow("not found");
@@ -474,7 +474,7 @@ describe("proc:// background jobs", () => {
 			expect(rows.find(row => row.startsWith(taskId))).toMatch(
 				/ \[task\] running up \S+ — AcpSurface — 90 req · \$18\.40 · ctx 160K\/1M$/,
 			);
-			expect(rows.find(row => row.startsWith(bashId))).toMatch(/ \[bash\] running up \S+ — sleep 60$/);
+			expect(rows.find(row => row.startsWith(bashId))).toMatch(/ \[shell\] running up \S+ — sleep 60$/);
 			const single = await proc.resolve(parseProc(taskId), { session });
 			expect(single.content.split("\n")[0]).toMatch(
 				new RegExp(`^${taskId} \\[task\\] — running — AcpSurface — \\S+ · 90 req · \\$18\\.40 · ctx 160K/1M$`),
@@ -501,7 +501,7 @@ describe("proc:// background jobs", () => {
 		const proc = new ProcProtocolHandler();
 		try {
 			const list = await proc.resolve(parseProc(), { session });
-			expect(list.content).toContain("build-job [bash] running");
+			expect(list.content).toContain("build-job [shell] running");
 			expect(list.content).toContain("Visuals [task] running up");
 			expect(list.content).toContain("no turn in flight");
 			expect(list.content).toContain("Services unavailable (daemon): Daemon list request timed out");

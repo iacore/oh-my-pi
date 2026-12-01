@@ -260,7 +260,7 @@ function appendRawMessage(lines: string[], message: AgentMessage, includeThinkin
 		case "bashExecution": {
 			const bashMessage = message as BashExecutionMessage;
 			lines.push(
-				"### bash execution",
+				"### shell execution",
 				bashExecutionToText(bashMessage),
 				jsonFence(
 					JSON.stringify(

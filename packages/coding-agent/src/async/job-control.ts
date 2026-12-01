@@ -573,7 +573,7 @@ export async function executeCancel(
  * What became of an evicted job, in one line: when it settled, whether its
  * result reached the owner, and why its row is gone.
  */
-export function describeEvictedJob(record: EvictedJob, now: number = Date.now()): string {
+export function describeEvictedJob(record: EvictedJob, now: number = Date.now(), type: string = record.type): string {
 	const settled = record.endTime === undefined ? "" : ` ${formatDuration(Math.max(0, now - record.endTime))} ago`;
 	const result = record.delivered
 		? "its result reached you then (a follow-up message or a wait result)"
@@ -584,7 +584,7 @@ export function describeEvictedJob(record: EvictedJob, now: number = Date.now())
 		record.reason === "cleared"
 			? "its row was cleared when your session was reset, replaced, or switched"
 			: "its row has since expired";
-	return `${record.id} [${record.type}] ${record.status}${settled} — ${record.label.replace(/\s+/g, " ")}; ${result}; ${gone}.`;
+	return `${record.id} [${type}] ${record.status}${settled} — ${record.label.replace(/\s+/g, " ")}; ${result}; ${gone}.`;
 }
 
 /**

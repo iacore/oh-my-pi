@@ -265,6 +265,7 @@ import { type ConfiguredThinkingLevel } from "../utils/render-utils";
 import { isAttachmentOnlyTitleInput, isLowSignalTitleInput } from "../tiny/text";
 import type { ImageAttachmentEntry, ToolSession } from "../tools";
 import { resolveApproval } from "../tools/approval";
+import { activeShellToolName } from "../tools/builtin-names";
 import { type AskToolDetails } from "../tools/details/ask";
 import { recoverAskHtml } from "../tools/ask";
 import {
@@ -9177,7 +9178,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			planExists,
 			askToolName: "ask",
 			writeToolName: "write",
-			bashToolName: "bash",
+			bashToolName: activeShellToolName(capableToolNames),
 			proposeIsCommand: this.#tools.activeToolCommands !== undefined,
 			editToolName: "edit",
 			askAvailable: capableToolNames.includes("ask"),
@@ -14115,7 +14116,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		this.#toolChoiceQueue.pushOnce("required", { label: "plan-mode-decision" });
 		const reminder = prompt.render(planModeToolDecisionReminderPrompt, {
 			askToolName: "ask",
-			bashToolName: "bash",
+			bashToolName: activeShellToolName(this.getEnabledToolNames()),
 			proposeIsCommand: this.#tools.activeToolCommands !== undefined,
 		});
 		const reminderMessage: Message = {

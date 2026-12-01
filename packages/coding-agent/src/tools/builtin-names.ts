@@ -156,3 +156,29 @@ export function isMCPToolName(name: string): boolean {
 export function isShellToolName(name: string): boolean {
 	return name === "bash" || name === "fish";
 }
+
+/**
+ * The shell tool a session offers, as prompt text must name it: `fish` when it
+ * is active, else `bash`, else "" when the session has neither. Text that
+ * points at the shell tool MUST use this, so a session without `bash` is never
+ * told to call it.
+ */
+export function activeShellToolName(names: Iterable<string>): string {
+	const offered = new Set(names);
+	return offered.has("fish") ? "fish" : offered.has("bash") ? "bash" : "";
+}
+
+/** {@link activeShellToolName} for a session that answers per name (`ToolSession.isToolActive`). */
+export function activeShellToolNameFrom(isActive: (name: string) => boolean): string {
+	return isActive("fish") ? "fish" : isActive("bash") ? "bash" : "";
+}
+
+/**
+ * A job row's `[type]` badge: a shell job names the shell tool its session
+ * offers, so the row never advertises a tool the model cannot call; other
+ * kinds keep their type.
+ */
+export function shellJobBadge(isActive: (name: string) => boolean, type: string): string {
+	if (type !== "bash") return type;
+	return activeShellToolNameFrom(isActive) || "shell";
+}

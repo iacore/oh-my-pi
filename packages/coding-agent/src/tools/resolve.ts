@@ -6,6 +6,7 @@ import { errorMessage, isRecord, prompt } from "@oh-my-pi/pi-utils";
 import resolveReminderPrompt from "../prompts/system/resolve-reminder.md" with { type: "text" };
 import resolveUnsatisfiedPrompt from "../prompts/system/resolve-unsatisfied.md" with { type: "text" };
 import type { Tool, ToolSession } from ".";
+import { activeShellToolNameFrom } from "./builtin-names";
 import {
 	PROPOSE_COMMAND_NAME,
 	REJECT_COMMAND_NAME,
@@ -134,11 +135,15 @@ export function queueResolveHandler(session: ToolSession, options: StagedAction)
 
 /** The preview reminder, delivered via `SoftToolRequirement.reminder` as a mid-history append that keeps the cached prefix. */
 export function buildResolveReminderMessage(
-	session: Pick<ToolSession, "toolCommands">,
+	session: Pick<ToolSession, "toolCommands" | "isToolActive">,
 	sourceToolName: string,
 ): CustomMessage {
 	const isCommand = session.toolCommands !== undefined;
-	const content = prompt.render(resolveReminderPrompt, { toolName: sourceToolName, isCommand, bashToolName: "bash" });
+	const content = prompt.render(resolveReminderPrompt, {
+		toolName: sourceToolName,
+		isCommand,
+		bashToolName: activeShellToolNameFrom(name => session.isToolActive?.(name) === true),
+	});
 	return {
 		role: "custom",
 		customType: "resolve-reminder",

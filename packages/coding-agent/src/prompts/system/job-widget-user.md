@@ -1,6 +1,6 @@
 <job>
 {% if command %}
-Background bash job. Command:
+Background shell job. Command:
 ```
 {{ command }}
 ```

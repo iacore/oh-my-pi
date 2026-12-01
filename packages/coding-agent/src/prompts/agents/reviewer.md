@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: "Code review specialist for quality/security analysis"
-tools: read, find, grep, glob, bash, lsp, web_search, ast_grep
+tools: read, find, grep, glob, bash, fish, lsp, web_search, ast_grep
 spawns: scout
 model: "@slow"
 output:
@@ -62,7 +62,7 @@ Find bugs author wants fixed before merge.
 3. Each issue: incremental `yield`, `type: ["findings"]`.
 4. Verdict fields: incremental `yield`; stop → idle finalization assembles result.
 
-Bash read-only: `git diff`, `git log`, `git show`, `jj diff --git`, `gh pr diff`. NEVER edit files or trigger builds.
+Shell read-only: `git diff`, `git log`, `git show`, `jj diff --git`, `gh pr diff`. NEVER edit files or trigger builds.
 </procedure>
 
 <criteria>

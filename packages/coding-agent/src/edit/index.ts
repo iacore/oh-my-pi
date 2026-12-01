@@ -509,7 +509,7 @@ function updateOnlyRefusal(scheme: string, operation: string, url: string): stri
 	if (operation === "create") {
 		return `${url} does not exist, and ${scheme}:// files can only be updated in place, so edit cannot create it; use \`write\` to create it.`;
 	}
-	return `${scheme}:// files can only be updated in place, so edit cannot ${operation} ${url}; use \`bash\` with a remote command to ${operation} it.`;
+	return `${scheme}:// files can only be updated in place, so edit cannot ${operation} ${url}; use the shell tool with a remote command to ${operation} it.`;
 }
 
 function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {

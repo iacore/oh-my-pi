@@ -100,7 +100,7 @@ describe("SshProtocolHandler", () => {
 			truncated: false,
 		});
 		await expect(resolve("ssh://icaro/bin/true")).rejects.toThrow(
-			/binary or non-UTF-8.*use `bash` with a remote SSH command or an `sshfs` mount/,
+			/binary or non-UTF-8.*use the shell tool with a remote SSH command or an `sshfs` mount/,
 		);
 	});
 
@@ -160,7 +160,7 @@ describe("SshProtocolHandler", () => {
 			.spyOn(fileTransfer, "readRemoteFile")
 			.mockResolvedValue({ bytes: new Uint8Array(), truncated: false });
 		await expect(resolve("ssh://icaro/dev/zero")).rejects.toThrow(
-			/not a regular file.*use `bash` with a remote SSH command/,
+			/not a regular file.*use the shell tool with a remote SSH command/,
 		);
 		expect(readSpy).not.toHaveBeenCalled();
 	});

@@ -17,8 +17,8 @@ describe("ssh file-transfer POSIX guard", () => {
 	};
 
 	it.each([
-		[{ os: "windows", shell: "powershell" }, /Windows host.*use `bash` with a remote SSH command/],
-		[{ os: "linux", shell: "unknown" }, /no verified POSIX shell.*use `bash` with a remote SSH command/],
+		[{ os: "windows", shell: "powershell" }, /Windows host.*use the shell tool with a remote SSH command/],
+		[{ os: "linux", shell: "unknown" }, /no verified POSIX shell.*use the shell tool with a remote SSH command/],
 	] as const)("rejects an unsupported remote before dispatch (%j)", async (fields, error) => {
 		hostInfo(fields);
 		const build = vi

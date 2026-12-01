@@ -135,7 +135,7 @@ describe.skipIf(process.platform === "win32")("AgentSession leftover background 
 			if (entry.type !== "message" || entry.message.role !== "developer") return [];
 			const content = Array.isArray(entry.message.content) ? (entry.message.content as TextContent[]) : [];
 			return content.flatMap(item =>
-				item.type === "text" && item.text.includes("Your bash calls left") ? [item.text] : [],
+				item.type === "text" && item.text.includes("Your shell calls left") ? [item.text] : [],
 			);
 		});
 	}

@@ -12,6 +12,7 @@ import { parsePeerAddress } from "../irc/mesh-protocol";
 import waitDescription from "../prompts/tools/wait.md" with { type: "text" };
 import waitIdleTemplate from "../prompts/tools/wait-idle.md" with { type: "text" };
 import waitIdleForkTemplate from "../prompts/tools/wait-idle-fork.md" with { type: "text" };
+import { shellJobBadge } from "./builtin-names";
 import type { ToolSession } from ".";
 import type { AsyncJob, AsyncJobManagerApi } from "../async/job-manager";
 import { buildJobResult, describeEvictedJob, settledJobIds, snapshotJobs, undeliveredJobs } from "../async/job-control";
@@ -435,7 +436,14 @@ export class WaitTool implements AgentTool<typeof waitSchema, CoordinationDetail
 				const gone = (manager?.getEvictedJobs({ ownerId: senderId }) ?? [])
 					.filter(record => callStartedAt - record.evictedAt < RECENTLY_EVICTED_MS)
 					.slice(0, RECENTLY_EVICTED_SHOWN)
-					.map(record => `\n- ${describeEvictedJob(record, callStartedAt)}`)
+					.map(
+						record =>
+							`\n- ${describeEvictedJob(
+								record,
+								callStartedAt,
+								shellJobBadge(name => this.session.isToolActive?.(name) === true, record.type),
+							)}`,
+					)
 					.join("");
 				return {
 					content: [

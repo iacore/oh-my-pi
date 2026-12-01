@@ -2121,7 +2121,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 			pendingNotices.push("[ready ignored: needs name]");
 		}
 		if (name === undefined && asyncRequested && !cfgAsyncEnabled.get(this.session.settings)) {
-			throw new ToolError("Async bash execution is disabled. Enable async.enabled to use async mode.");
+			throw new ToolError(`Async ${this.name} execution is disabled. Enable async.enabled to use async mode.`);
 		}
 		if (
 			notifySource !== undefined &&

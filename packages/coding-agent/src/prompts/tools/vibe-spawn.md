@@ -1,4 +1,4 @@
-Starts persistent conversational coding-agent worker session (edit, bash, grep, everything).
+Starts persistent conversational coding-agent worker session (edit, shell, grep, everything).
 
 CLI flavor by task:
 - `fast`: low-latency model; mechanical, well-specified work (renames, boilerplate, running tests, data collection).

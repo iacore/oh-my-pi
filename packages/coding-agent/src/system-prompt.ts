@@ -43,6 +43,7 @@ import type { ActiveRepoContext } from "./modes/view-model/status-line/host";
 import { resolveActiveRepoContext } from "./utils/active-repo-context";
 import { normalizePromptPath } from "./utils/prompt-path";
 import { quotePosixArgument } from "./utils/shell-quote";
+import { activeShellToolName } from "./tools/builtin-names";
 import { expandTilde } from "./tools/path-utils";
 import { matchModelPattern, type ModelPatternEntry } from "./utils/model-patterns";
 import { AGENTS_MD_LIMIT, buildWorkspaceTree, type WorkspaceTree } from "./workspace-tree";
@@ -1111,7 +1112,7 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions = {}):
 	const environment = getEnvironmentInfo();
 	// The shell tool the model can actually call: `fish` when it is active, else
 	// `bash`, else none. Prompts key shell guidance to this, never to a bare name.
-	const shellTool = toolNames.includes("fish") ? "fish" : toolNames.includes("bash") ? "bash" : "";
+	const shellTool = activeShellToolName(toolNames);
 	const data = {
 		systemPromptCustomization: effectiveSystemPromptCustomization,
 		customPrompt: resolvedCustomPrompt,
