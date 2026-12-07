@@ -227,9 +227,13 @@ pub struct VcsCommitOptions {
 	pub index_path:    Option<String>,
 	/// Fail with `HeadMoved` unless HEAD resolves to this revision.
 	pub expected_head: Option<String>,
-	/// Skip the `pre-commit` and `commit-msg` hooks (`git commit --no-verify`).
+	/// Skip the `pre-commit` and `commit-msg` hooks (`git commit --no-verify`);
+	/// with `hookSession`, `prepare-commit-msg` still runs, as under Git.
 	pub no_verify:     Option<bool>,
-	/// Session identity exported only to the commit hooks.
+	/// Session identity exported only to the commit hooks. Also makes the
+	/// commit behave as `git commit -m` for hooks: `prepare-commit-msg` runs,
+	/// hooks get `GIT_EDITOR=:` and the agent markers, the stored message ends
+	/// with a newline, and a message left blank by the hooks is refused.
 	pub hook_session:  Option<VcsCommitHookSession>,
 }
 
@@ -781,10 +785,30 @@ pub struct VcsGitRepo {
 	inner: Arc<omp_vcs::git::GitRepo>,
 }
 
+/// Git discovery options.
+#[napi(object)]
+pub struct VcsGitDiscoverOptions {
+	/// Stop at a git directory (a bare repository, or a `.git` directory) the
+	/// walk reaches, as git does, instead of climbing to an enclosing checkout.
+	/// The repository found that way has no work tree: use it only for
+	/// operations that need none, such as `worktreeAdd`.
+	pub git_dirs: Option<bool>,
+}
+
 /// Discover the Git checkout containing a directory.
 #[napi]
-pub fn vcs_git_discover(env: Env, dir: String) -> Result<Option<VcsGitRepo>> {
-	omp_vcs::git::GitRepo::discover(Path::new(&dir))
+pub fn vcs_git_discover(
+	env: Env,
+	dir: String,
+	options: Option<VcsGitDiscoverOptions>,
+) -> Result<Option<VcsGitRepo>> {
+	let dir = Path::new(&dir);
+	let discovered = if options.and_then(|options| options.git_dirs) == Some(true) {
+		omp_vcs::git::GitRepo::discover_with_git_dirs(dir)
+	} else {
+		omp_vcs::git::GitRepo::discover(dir)
+	};
+	discovered
 		.map(|v| v.map(|inner| VcsGitRepo { inner: Arc::new(inner) }))
 		.map_err(|err| rich_error(env, err))
 }
