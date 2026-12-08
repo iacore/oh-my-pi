@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added the `qianwenai` provider for 千问AI平台 (Alibaba Cloud Model Studio's China platform, `https://maas.qianwenaiapi.com/compatible-mode/v1`): `/login qianwenai` or `QIANWENAI_API_KEY`, with Qwen4-Max and Qwen4-35B-A3B seeds (text, image and video input; `low`/`high`/`xhigh` effort from a `high` default) and live `/models` discovery.
+- OpenRouter's Qwen4 rows (`qwen/qwen4-max`, `qwen/qwen4-35b-a3b`) now declare video input, matching their advertised `input_modalities`.
+- Model input modalities now include `video`, and Qwen4-Max rows on QwenCloud Token Plan declare text, image and video input, matching the published Model Studio contract.
 - Added the `lithosai` provider for LithosAI's hosted inference engine (`https://api.lithosai.cloud/v1`). The organization-scoped `/v1/models` roster is discovered at runtime and keyed on both the credential and the endpoint, so no rows are frozen into the catalog ([#14206](https://github.com/can1357/oh-my-pi/pull/14206) by [@iacore](https://github.com/iacore))
 - Added Verda Inference provider: `/login verda` or `VERDA_INFERENCE_API_KEY`, with Kimi K3.1 Pro and DeepSeek V4.1 Flash 1017 ([#19496](https://github.com/can1357/oh-my-pi/pull/19496) by [@EzgiTastan](https://github.com/EzgiTastan))
 - Local text counts now use Google’s published tokenizers for supported Gemini 2.0–3.5 models, Gemma 3 270M/1B/4B/12B/27B, and Gemma 4 E4B.

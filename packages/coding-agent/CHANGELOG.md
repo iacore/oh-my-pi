@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Pasted or dropped video attachments now reach models that declare video input (Qwen4-Max and Qwen4-35B-A3B on QwenCloud Token Plan and 千问AI平台, and Qwen4 rows on OpenRouter) as the media itself; every other model keeps the contact-sheet preview. Inline video is capped at 10 MB of base64 text, the provider's Data URL limit.
+
 ### Changed
 
 - Refined the `pragmatic` personality preset to lead with verdicts and recommendations, keep post-action reports compact, treat questions as requests for answers, and discourage emotional statements ([#21780](https://github.com/can1357/oh-my-pi/pull/21780) by [@asuffield](https://github.com/asuffield))

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Video attachments now reach OpenAI-compatible models whose catalog row declares `video` input as native `video_url` content parts (inline base64 or a remote URL) instead of only their contact-sheet preview frames.
+
 ### Fixed
 
 - DeepSeek streaming no longer deletes `<|...|>` chat-template-looking text from assistant output; tokens are passed through verbatim ([#22280](https://github.com/can1357/oh-my-pi/pull/22280) by [@iacore](https://github.com/iacore)).
