@@ -7,6 +7,34 @@
 - Added the `qianwenai` provider for 千问AI平台 (Alibaba Cloud Model Studio's China platform, `https://maas.qianwenaiapi.com/compatible-mode/v1`): `/login qianwenai` or `QIANWENAI_API_KEY`, with Qwen4-Max and Qwen4-35B-A3B seeds (text, image and video input; `low`/`high`/`xhigh` effort from a `high` default) and live `/models` discovery.
 - OpenRouter's Qwen4 rows (`qwen/qwen4-max`, `qwen/qwen4-35b-a3b`) now declare video input, matching their advertised `input_modalities`.
 - Model input modalities now include `video`, and Qwen4-Max rows on QwenCloud Token Plan declare text, image and video input, matching the published Model Studio contract.
+- Added the google-ai-ultra provider with Gemini 4 Hydrogen, Gemini 4 Neon, Gemini 4 Carbon, and Gemini 3.5 Flash-Lite included in the signed-in Google AI Ultra plan
+- Added the Google AI Ultra plan's accepted thinking levels per model, with thinking that cannot be switched off on Flash-Lite
+- Added Google AI Ultra's Gemini 3.5 Flash-Lite as the last fast-tier default so background work stays on the plan allowance
+- Added Gemini API list prices to Google AI Ultra models, so plan usage shows its pay-as-you-go equivalent cost
+- Added Nano Banana 3 (`google/gemini-nano-banana-3`, `openrouter/google/gemini-nano-banana-3`) and an Antigravity CLI image model (`antigravity-cli/gemini-nano-banana-3`)
+- Added Google Search grounding to Google AI Ultra plan models
+
+### Changed
+
+- `/login` lists Google (Google AI Ultra plan first, then Gemini API key) at the top
+- The default Gemini image model is now Nano Banana 3 instead of Nano Banana Pro
+
+### Fixed
+
+- The `qianwenai` roster no longer drops models the platform serves but `/models` omits: `qwen4-max` and `qwen4-35b-a3b` stay listed ([#22287](https://github.com/can1357/oh-my-pi/pull/22287) by [@iacore](https://github.com/iacore))
+- SubQ Savant 1.4 on OpenCode Go now uses the Responses API, so tool calls no longer fail with a 400 validation error ([#22137](https://github.com/can1357/oh-my-pi/pull/22137) by [@evilmash](https://github.com/evilmash))
+
+## [19.4.9] - 2026-12-08
+
+### Fixed
+
+- Fixed Gemini models on OpenRouter losing text that accompanies structured tool results.
+- Fixed Claude models on OpenRouter showing spurious “reasoning unavailable” messages or repeating reasoning across tool-call turns.
+- Fixed Antigravity CLI plan usage showing $0 instead of the equivalent pay-as-you-go cost based on model API list prices.
+
+- Added the `qianwenai` provider for 千问AI平台 (Alibaba Cloud Model Studio's China platform, `https://maas.qianwenaiapi.com/compatible-mode/v1`): `/login qianwenai` or `QIANWENAI_API_KEY`, with Qwen4-Max and Qwen4-35B-A3B seeds (text, image and video input; `low`/`high`/`xhigh` effort from a `high` default) and live `/models` discovery ([#22287](https://github.com/can1357/oh-my-pi/pull/22287) by [@iacore](https://github.com/iacore))
+- OpenRouter's Qwen4 rows (`qwen/qwen4-max`, `qwen/qwen4-35b-a3b`) now declare video input, matching their advertised `input_modalities` ([#22287](https://github.com/can1357/oh-my-pi/pull/22287) by [@iacore](https://github.com/iacore))
+- Model input modalities now include `video`, and Qwen4-Max rows on QwenCloud Token Plan declare text, image and video input, matching the published Model Studio contract ([#22287](https://github.com/can1357/oh-my-pi/pull/22287) by [@iacore](https://github.com/iacore))
 - Added the `lithosai` provider for LithosAI's hosted inference engine (`https://api.lithosai.cloud/v1`). The organization-scoped `/v1/models` roster is discovered at runtime and keyed on both the credential and the endpoint, so no rows are frozen into the catalog ([#14206](https://github.com/can1357/oh-my-pi/pull/14206) by [@iacore](https://github.com/iacore))
 - Added Verda Inference provider: `/login verda` or `VERDA_INFERENCE_API_KEY`, with Kimi K3.1 Pro and DeepSeek V4.1 Flash 1017 ([#19496](https://github.com/can1357/oh-my-pi/pull/19496) by [@EzgiTastan](https://github.com/EzgiTastan))
 - Local text counts now use Google’s published tokenizers for supported Gemini 2.0–3.5 models, Gemma 3 270M/1B/4B/12B/27B, and Gemma 4 E4B.
