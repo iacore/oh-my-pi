@@ -3300,6 +3300,29 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				initialMcpManagerTools.push(...loadedMcpTools);
 			}
 		}
+		// One reload path for the session and for its tools: reconnect the manager
+		// this session owns and rebind its tools, so an edited config applies
+		// without restarting omp. `/reload` reaches the same work through
+		// MCPCommandController; `o2ctl mcp reload` reaches it from inside a turn,
+		// which is how an agent refreshes its own tool list.
+		if (enableMCP && !isSubagentSession) {
+			toolSession.reloadMCP = async () => {
+				const manager = ownedMcpManager ?? (mcpManager instanceof MCPManager ? mcpManager : undefined);
+				if (!manager) throw new Error("MCP is not available in this session");
+				const result = await reconnectMCPServers(manager, session, {
+					...mcpDiscoverOptions,
+					onStatus: onMCPStatus,
+					filterBrowser: session.getEvalPreludes().some(definition => definition.name === "browser"),
+					builtinTransforms: resolveMCPTransformContext(settings, {
+						evalActive: activeToolNames.has("eval"),
+					}),
+					extensionRoots: buildSessionExtensionRoots(),
+					allowedServers: cfgMcpAllowedServers.get(settings),
+				});
+				logMCPLoadErrors(result.errors);
+				return result;
+			};
+		}
 		// Only top-level sessions own the global MCPManager. Subagents already
 		// receive the parent's manager via `options.mcpManager`, and reassigning
 		// the singleton to the same value is a no-op — keep the gate explicit

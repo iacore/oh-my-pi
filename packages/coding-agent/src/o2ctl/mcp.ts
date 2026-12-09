@@ -24,6 +24,7 @@ export const MCP_USAGE: readonly string[] = [
 	"o2ctl mcp unmount <name>                               disconnect and forget a mounted server",
 	"o2ctl mcp status <name>                                show a server's state",
 	"o2ctl mcp reconnect <name>                             restart a server and reload its tools",
+	"o2ctl mcp reload                                       reconnect every configured server and rebind this session's tools",
 	"o2ctl mcp list (or ls)                                 list every MCP server",
 	"  mount opts: --replace, --timeout <seconds>, --no-instructions,",
 	"              --cwd <dir> (stdio), --env KEY=VALUE (stdio, repeatable)",
@@ -388,6 +389,18 @@ export async function runMcpCommand(
 			);
 			await session.syncMCPTools?.();
 			return ok(`reconnected ${summaryLine(summary)}\n`);
+		}
+		case "reload": {
+			if (rest.length !== 0) return usage("mcp reload takes no arguments");
+			if (!session.reloadMCP) {
+				throw new Error("This session does not own its MCP manager, so it cannot reload MCP servers");
+			}
+			const result = await session.reloadMCP();
+			const lines = [
+				`reloaded ${countTools(result.tools.length)} from ${result.connectedServers.length} server${result.connectedServers.length === 1 ? "" : "s"}`,
+			];
+			for (const [name, error] of result.errors) lines.push(`  ${name}: ${error}`);
+			return ok(`${lines.join("\n")}\n`);
 		}
 		case "-h":
 		case "--help":

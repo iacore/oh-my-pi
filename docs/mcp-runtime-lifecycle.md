@@ -69,6 +69,8 @@ The manager refreshes tools, resources or prompts on the corresponding list-chan
 
 `/mcp reload` runs `disconnectAll()`, clears prompt commands, rediscovers and rebinds tools. A working-directory change calls `setCwd()`, which re-points project config discovery, re-sends roots on every link and reconnects, since a stdio server's identity includes its working directory.
 
+The same work has two other doors: `/reload` (alias `/reload-plugins`) reloads skills, slash commands, task agents and MCP servers together, and an agent refreshes its own tool list from inside a turn with `o2ctl mcp reload`, which calls the session-owned `reloadMCP` hook (never a manager the session only borrows) and reports the servers, tool count and per-server errors. `o2ctl mcp reconnect <name>` stays the single-server route.
+
 ### Mounting servers at runtime
 
 Agents mount servers from the embedded shell with `o2ctl mcp` ([bash-tool-runtime](bash-tool-runtime.md#o2ctl-mcp)), which calls `mountServer(name, config)` on the session's manager. Mounts are ephemeral: they live in memory on the shared `MCPManager`, are never written to config, and are visible to every session using that manager, subagents included.

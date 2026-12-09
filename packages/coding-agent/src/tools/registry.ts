@@ -26,7 +26,7 @@ import type { HindsightSessionState } from "../hindsight/state";
 import type { LocalProtocolOptions } from "../internal-urls";
 import type { DaemonCompletionEvent } from "../daemon/protocol";
 import { LspTool } from "../lsp/tool";
-import type { MCPManagerApi, MCPToolScope } from "../mcp";
+import type { MCPLoadResult, MCPManagerApi, MCPToolScope } from "../mcp";
 import { MEMORY_BACKEND_TOOL_NAMES } from "../memory-backend/tool-names";
 import type { MnemopiSessionState } from "../mnemopi/state";
 import type { PlanModeState } from "../plan-mode/state";
@@ -486,6 +486,13 @@ export interface ToolSession {
 	mcpToolScope?: MCPToolScope;
 	/** Brings this session's MCP tools up to its shared manager's current view; set for sessions following a manager they do not own (the owner is refreshed by the manager itself). */
 	syncMCPTools?: () => Promise<void>;
+	/**
+	 * Reconnect every configured MCP server and rebind this session's tools, so an
+	 * edited config applies without a restart. Set on the session that owns its
+	 * manager; `/reload` and `o2ctl mcp reload` both end here, which is how an
+	 * agent refreshes its own tool list mid-session.
+	 */
+	reloadMCP?: () => Promise<MCPLoadResult>;
 	/** Local protocol root to propagate to nested subagents and eval-created agents. */
 	localProtocolOptions?: LocalProtocolOptions;
 	/** Settings instance for passing to subagents */

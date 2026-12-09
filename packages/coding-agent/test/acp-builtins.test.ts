@@ -304,16 +304,16 @@ describe("ACP builtin slash commands", () => {
 		expect(output).toEqual([]);
 	});
 
-	it("reports that /reload-plugins leaves extension hooks and tools for a restart", async () => {
+	it("reports that /reload leaves extension hooks and tools for a restart", async () => {
 		const { output, runtime } = createRuntime();
 		let reloads = 0;
 		runtime.reloadPlugins = async () => {
 			reloads++;
 		};
-		expect(await run("/reload-plugins", runtime)).toEqual(CONSUMED);
+		expect(await run("/reload", runtime)).toEqual(CONSUMED);
 		expect(reloads).toBe(1);
 		expect(output).toEqual([
-			"Reloaded plugin skills and slash commands. Extension hooks and tools are unchanged; restart omp to apply their changes.",
+			"Reloaded skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
 		]);
 	});
 

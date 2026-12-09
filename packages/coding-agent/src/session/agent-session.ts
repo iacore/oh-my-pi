@@ -18278,7 +18278,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 
 	/**
 	 * Refresh the project context prompt advisor sessions run against after
-	 * context files change on `/reload-plugins`. Rebuilds live advisor runtimes so
+	 * context files change on `/reload`. Rebuilds live advisor runtimes so
 	 * they stop evaluating turns against stale `AGENTS.md` instructions.
 	 */
 	setAdvisorContextPrompt(contextPrompt: string | undefined): void {
