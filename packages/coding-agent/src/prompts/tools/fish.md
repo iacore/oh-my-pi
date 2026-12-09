@@ -38,3 +38,9 @@ Non-`pty` calls still running after {{ autoBackgroundSeconds }}s (or 1s before `
 No backgrounding when the client terminal runs the command or the job cap is reached.
 The result arrives automatically as a follow-up message. NEVER poll.
 {% endif %}
+
+Reinforcement — the measured failure classes:
+- NEVER combine `name` with `async` or `timeout`: `name` starts supervised-service mode, which rejects both; readiness goes in `ready.timeout`.
+- `ready` is an object needing `log` or `port`; it is never a boolean.
+- Fish has no heredocs and no `<<`; never pipe file text through shell redirection (`echo >`, `printf >`) — create or modify files with the write/edit tools.
+- Never run `grep`, `rg`, `cat`, `tail`, `head`, `less`, `find`, `fd`, or `sed -i` inside a command string; the dedicated grep/read/glob/edit tools exist for exactly those.

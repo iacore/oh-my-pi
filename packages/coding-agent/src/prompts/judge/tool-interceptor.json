@@ -1,16 +1,16 @@
 {
 	"evalToolBridge": {
 		"tools": ["eval"],
-		"pattern": "\\btool\\.(?:read|write|edit|apply_patch|grep|glob|bash)\\s*\\(",
+		"pattern": "\\btool\\.(?:read|write|edit|apply_patch|grep|glob|fish)\\s*\\(",
 		"instructions": "Is this code merely wrapping one or a few direct session tool calls (`tool.<name>(...)`) that could be invoked directly as tool calls, rather than orchestrating them inside a programmatic loop or reusable `@tool` definition?",
-		"message": "Do not call dedicated session tools (read, write, edit, grep, glob, bash) through `eval`'s tool bridge when a direct tool call suffices; invoke the tool directly."
+		"message": "Do not call dedicated session tools (read, write, edit, grep, glob, fish) through `eval`'s tool bridge when a direct tool call suffices; invoke the tool directly."
 	},
 	"evalShell": {
 		"tools": ["eval"],
-		"suggestedTool": "bash",
+		"suggestedTool": "fish",
 		"pattern": "(?:^|[^\\w.])sh\\s*(?:\\(|`)|\\bsubprocess\\.|\\bos\\.(?:system|popen)\\s*\\(|\\bBun\\.(?:spawn(?:Sync)?|\\$)|\\bchild_process\\b|\\bexec(?:File)?(?:Sync)?\\s*\\(",
-		"instructions": "Is this code merely running one or a few shell commands that could be executed directly with the bash tool (rather than programmatically parsing or aggregating command output, looping over dynamic inputs, or driving a benchmark or test harness)?",
-		"message": "Do not use `eval` to run standalone shell commands; use the `bash` tool directly."
+		"instructions": "Is this code merely running one or a few shell commands that could be executed directly with the fish tool (rather than programmatically parsing or aggregating command output, looping over dynamic inputs, or driving a benchmark or test harness)?",
+		"message": "Do not use `eval` to run standalone shell commands; use the `fish` tool directly."
 	},
 	"evalJson": {
 		"tools": ["eval"],

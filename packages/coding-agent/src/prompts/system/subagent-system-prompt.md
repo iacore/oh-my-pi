@@ -24,7 +24,7 @@ You are working in an isolated working tree at `{{worktree}}` for this sub-task.
 You NEVER modify files outside this tree or in the original repository.
 {% elif cwd %}
 # Working Directory
-File tools resolve relative paths against `{{cwd}}`, inherited from the agent that spawned you; `cd` in bash does not change that.
+File tools resolve relative paths against `{{cwd}}`, inherited from the agent that spawned you; `cd` in the shell tool does not change that.
 Assignment names another directory, checkout, worktree, or workspace? Use absolute paths inside it for every path-like field, overriding "Prefer relative paths".
 {% endif %}
 

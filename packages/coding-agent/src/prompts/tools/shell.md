@@ -1,4 +1,4 @@
-Persistent bash 5.3.
+Persistent fish shell.
 Each call starts in the session cwd with `set -e` off; move the session with the `cd` tool{% if hasPty %}; `pty` = interactive{% endif %}.
 `doas`/`sudo` get the terminal for their password prompt on their own — `pty` is not needed for them, the user answers the prompt there, and the password is never passed in the command.
 Internal URIs work as paths for builtins/coreutils, redirects, globs.
