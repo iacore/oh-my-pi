@@ -11,6 +11,8 @@ export interface BashInterceptorRule {
 	tool: string;
 	message: string;
 	allowSubcommands?: string[];
+	/** Shell dialects this rule applies to (`bash`, `fish`); omitted means every shell. */
+	shells?: readonly string[];
 }
 
 export type BashPatternApproval = "allow" | "deny" | "prompt";
@@ -96,6 +98,16 @@ export const DEFAULT_BASH_INTERCEPTOR_RULES: BashInterceptorRule[] = [
 		tool: "write",
 		message:
 			"Use the `write` tool instead of echo/cat redirection. It handles encoding and provides confirmation. `write` replaces the whole file; to append to an existing file, use `edit` to insert after its last line.",
+	},
+	{
+		// Fish has no heredocs: `cmd << EOF` is a parse error before the command runs.
+		// Bash reads heredocs natively, so the rule is fish-only; a quoted `<<` is a
+		// literal argument, so require whitespace before it.
+		shells: ["fish"],
+		pattern: "(?:^|\\s)<<-?\\s*['\"]?[A-Za-z_$]",
+		tool: "write",
+		message:
+			"Fish has no heredocs: create or edit the file with the `write`/`edit` tools instead of `<<` redirection.",
 	},
 	{
 		pattern: "^\\s*nohup\\s+|(?<!&)\\&\\s*$",

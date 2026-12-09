@@ -61,7 +61,7 @@ import {
 	UrlFsError,
 } from "../internal-urls/url-filesystem";
 import { PipeTextSources, TextTap } from "../job-widgets";
-import bashDescription from "../prompts/tools/bash.md" with { type: "text" };
+import bashDescription from "../prompts/tools/shell.md" with { type: "text" };
 import type {
 	ClientBridgeTerminalExitStatus,
 	ClientBridgeTerminalHandle,
@@ -551,6 +551,10 @@ const SERVICE_READY = type({
 	"timeout?": type("number").describe("seconds to wait for readiness; default 30"),
 }).describe("service readiness; needs log or port");
 
+const SERVICE_READY_INPUT = SERVICE_READY.or("boolean").describe(
+	"service readiness; needs log or port (a legacy boolean is accepted and ignored)",
+);
+
 const bashSchemaBase = type({
 	command: type("string"),
 	"timeout?": type("number").describe(BASH_TIMEOUT_DESCRIPTION),
@@ -571,7 +575,7 @@ const bashSchemaWithService = type({
 	"pty?": "boolean",
 	"notify?": "string",
 	"name?": SERVICE_NAME,
-	"ready?": SERVICE_READY,
+	"ready?": SERVICE_READY_INPUT,
 });
 
 const bashSchemaWithAsyncAndService = type({
@@ -581,7 +585,7 @@ const bashSchemaWithAsyncAndService = type({
 	"async?": "boolean",
 	"notify?": "string",
 	"name?": SERVICE_NAME,
-	"ready?": SERVICE_READY,
+	"ready?": SERVICE_READY_INPUT,
 });
 
 // Without an interactive UI a finite command's `pty` can only fall back, so those sessions are not
@@ -601,7 +605,7 @@ export interface BashToolInput {
 	command: string;
 	timeout?: number;
 	name?: string;
-	ready?: ServiceReady;
+	ready?: ServiceReady | boolean;
 	async?: boolean;
 	/**
 	 * Regex; each output line it matches is reported while the command runs. Without `name` the command
@@ -638,8 +642,8 @@ function blankToUndefined(value: string | undefined): string | undefined {
  * materialize an unset number; no listener has it) would fail port validation,
  * so placeholder values must not reach {@link startService}.
  */
-function normalizeReady(ready: ServiceReady | undefined): ServiceReady | undefined {
-	if (!ready) return undefined;
+function normalizeReady(ready: ServiceReady | boolean | undefined): ServiceReady | undefined {
+	if (!ready || typeof ready === "boolean") return undefined;
 	const log = blankToUndefined(ready.log);
 	const port = Number.isFinite(ready.port) && ready.port !== 0 ? ready.port : undefined;
 	if (log === undefined && port === undefined) return undefined;
@@ -970,7 +974,15 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 		toolNames: string[],
 		toolCommands: ReadonlySet<string>,
 	): InterceptionResult | undefined {
-		return bashInterceptionResult(this.session.settings, rawCommand, command, name, toolNames, toolCommands);
+		return bashInterceptionResult(
+			this.session.settings,
+			rawCommand,
+			command,
+			name,
+			toolNames,
+			toolCommands,
+			this.name,
+		);
 	}
 
 	/**
@@ -2215,6 +2227,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 		// with nothing in them are not a service request.
 		const sanitizeOutput = ctx?.toolSecrets?.sanitizeText;
 		const name = blankToUndefined(rawName);
+		const rawReadySpec = typeof rawReady === "object" && rawReady !== null ? rawReady : undefined;
 		const ready = normalizeReady(rawReady);
 		const notifySource = blankToUndefined(rawNotify);
 		// `notify` reports output while the command runs: a service does that as it is, and anything
@@ -2235,9 +2248,11 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 			// Host and timeout configure a readiness condition without naming one.
 			if (
 				ready === undefined &&
-				(blankToUndefined(rawReady?.host) !== undefined || Number.isFinite(rawReady?.timeout))
+				(blankToUndefined(rawReadySpec?.host) !== undefined || Number.isFinite(rawReadySpec?.timeout))
 			)
 				pendingNotices.push("[ready ignored: needs log or port]");
+			if (ready === undefined && rawReady === true)
+				pendingNotices.push("[ready ignored: boolean; use ready.log or ready.port]");
 		} else if (ready !== undefined) {
 			pendingNotices.push("[ready ignored: needs name]");
 		}

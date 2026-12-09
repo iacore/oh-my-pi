@@ -26,7 +26,7 @@ function createBashTool(rules: BashInterceptorRule[]): BashTool {
 }
 
 describe("BashTool interception", () => {
-	it("checks the original command before leading cd normalization", async () => {
+	it("checks the original command before leading cd normalization", () => {
 		const tool = createBashTool([
 			{
 				pattern: "^\\s*cd\\s+",
@@ -35,14 +35,17 @@ describe("BashTool interception", () => {
 			},
 		]);
 
-		await expect(
-			tool.execute("tool-call", { command: "cd packages/coding-agent && echo ok" }, undefined, undefined, {
-				toolNames: ["bash"],
-			} as AgentToolContext),
-		).rejects.toThrow("Do not hide directory changes");
+		// Interception is enforced through the approval hook (the agent loop turns a
+		// deny into the tool error), so execute itself is not expected to throw.
+		const decision = tool.approval({ command: "cd packages/coding-agent && echo ok" }, {
+			toolNames: ["bash"],
+		} as AgentToolContext);
+		expect(typeof decision).toBe("object");
+		expect(typeof decision === "object" && decision.policy).toBe("deny");
+		expect(typeof decision === "object" && decision.reason).toContain("Do not hide directory changes");
 	});
 
-	it("checks the cwd-normalized command after leading cd normalization", async () => {
+	it("checks the cwd-normalized command after leading cd normalization", () => {
 		const tool = createBashTool([
 			{
 				pattern: "^\\s*cat\\s+",
@@ -52,11 +55,12 @@ describe("BashTool interception", () => {
 		]);
 
 		const command = "cd packages/coding-agent && cat package.json";
-		await expect(
-			tool.execute("tool-call", { command }, undefined, undefined, {
-				toolNames: ["read"],
-			} as AgentToolContext),
-		).rejects.toThrow(`Use read instead.\n\nOriginal command: ${command}`);
+		const decision = tool.approval({ command }, { toolNames: ["read"] } as AgentToolContext);
+		expect(typeof decision).toBe("object");
+		expect(typeof decision === "object" && decision.policy).toBe("deny");
+		expect(typeof decision === "object" && decision.reason).toContain(
+			`Use read instead.\n\nOriginal command: ${command}`,
+		);
 	});
 });
 
@@ -215,6 +219,38 @@ describe("default rules", () => {
 		expect(performance.now() - start).toBeLessThan(1000);
 		expect(echo.block).toBe(false);
 		expect(cat.suggestedTool).toBe("read");
+	});
+});
+
+describe("heredoc interception (fish dialect)", () => {
+	const command = "python3 <<EOF";
+	it("blocks a fish heredoc with write guidance", () => {
+		const result = checkBashInterception(command, ["write"], DEFAULT_BASH_INTERCEPTOR_RULES, command, "fish");
+		expect(result.suggestedTool).toBe("write");
+	});
+	it("leaves heredocs alone for the bash dialect", () => {
+		const result = checkBashInterception(command, ["write"], DEFAULT_BASH_INTERCEPTOR_RULES, command, "bash");
+		expect(result.suggestedTool).toBeUndefined();
+	});
+	it("never fires through a caller that does not name the shell", () => {
+		const result = checkBashInterception(command, ["write"], DEFAULT_BASH_INTERCEPTOR_RULES, command);
+		expect(result.suggestedTool).toBeUndefined();
+	});
+});
+
+describe("piped-stage interception", () => {
+	const tools = ["read", "grep"];
+
+	it.each<[string, string | undefined]>([
+		// Read-family stages (cat/head/tail/less/more) block even as pipe consumers.
+		["git log --oneline | tail -5", "read"],
+		["make build 2>&1 | tail -45", "read"],
+		["git log --oneline | head -20", "read"],
+		// Search consumers stay exempt; a search producer stage still blocks.
+		["git log --oneline | grep commit", undefined],
+		["grep PAT file | wc -l", "grep"],
+	])("%s -> %p", (command, suggested) => {
+		expect(checkBashInterception(command, tools, DEFAULT_BASH_INTERCEPTOR_RULES).suggestedTool).toBe(suggested);
 	});
 });
 

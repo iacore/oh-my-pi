@@ -43,17 +43,24 @@ function compileRules(rules: BashInterceptorRule[]): Array<{ rule: BashIntercept
 	return compiled;
 }
 
-function interceptionCandidates(command: string): string[] {
-	const candidates = [command.trim()];
+/**
+ * Candidate command texts to match against the rules: the whole command plus every flat
+ * segment, with and without leading environment assignments. Piped-stdin segments are
+ * included and flagged; {@link checkBashInterception} decides which rules may match them.
+ */
+interface InterceptionCandidate {
+	/** Candidate command text: the whole command, or one flat segment. */
+	text: string;
+	/** True when the candidate is a pipeline stage consuming the previous stage's stdout. */
+	pipedStdin: boolean;
+}
+
+function interceptionCandidates(command: string): InterceptionCandidate[] {
+	const candidates: InterceptionCandidate[] = [{ text: command.trim(), pipedStdin: false }];
 	for (const segment of extractFlatShellCommandSegments(command)) {
-		// A segment that consumes the previous stage's stdout via `|` reads piped
-		// stdin, which no path-based dedicated tool (read/grep/glob) — nor any
-		// other dedicated tool — can replace, so it is not an interception
-		// candidate. Standalone and first-stage commands still match.
-		if (segment.pipedStdin) continue;
-		candidates.push(segment.text);
+		candidates.push({ text: segment.text, pipedStdin: segment.pipedStdin });
 		const withoutAssignments = withoutLeadingEnvironmentAssignments(segment.text);
-		if (withoutAssignments) candidates.push(withoutAssignments);
+		if (withoutAssignments) candidates.push({ text: withoutAssignments, pipedStdin: segment.pipedStdin });
 	}
 	return candidates;
 }
@@ -70,20 +77,29 @@ export function checkBashInterception(
 	availableTools: string[],
 	rules: BashInterceptorRule[] = DEFAULT_BASH_INTERCEPTOR_RULES,
 	originalCommand = command,
+	shellName?: string,
 ): InterceptionResult {
 	const compiled = compileRules(rules);
 	const candidates = interceptionCandidates(command);
 
 	for (const { rule, regex } of compiled) {
+		// A dialect-specific rule never fires through a caller that does not name the shell.
+		if (rule.shells !== undefined && (shellName === undefined || !rule.shells.includes(shellName))) continue;
 		// Only block if the suggested tool is actually available
 		if (!availableTools.includes(rule.tool)) {
 			continue;
 		}
 
+		// A pipeline stage consuming piped stdin is only a candidate for `read`-tool
+		// rules: `… | tail -5` still gets read-tool guidance, while a search consumer
+		// (`… | grep PAT`) stays exempt, per the documented contract.
+		const allowsPipedStdin = rule.tool === "read";
+
 		for (const candidate of candidates) {
+			if (candidate.pipedStdin && !allowsPipedStdin) continue;
 			// A configured global or sticky regex carries state across calls.
 			regex.lastIndex = 0;
-			if (regex.test(candidate)) {
+			if (regex.test(candidate.text)) {
 				return {
 					block: true,
 					message: `Blocked: ${rule.message}\n\nOriginal command: ${originalCommand}`,
@@ -113,12 +129,13 @@ export function bashInterceptionResult(
 	name: string | undefined,
 	toolNames: string[],
 	toolCommands: ReadonlySet<string>,
+	shellName?: string,
 ): InterceptionResult | undefined {
 	if (!cfgBashInterceptorEnabled.get(settings)) return undefined;
 	const rules = cfgBashInterceptorPatterns.get(settings).filter(rule => !name || rule.tool !== "bash");
 	for (const commandToCheck of rawCommand === command ? [command] : [rawCommand, command]) {
 		if (startsWithToolCommand(commandToCheck, toolCommands)) continue;
-		const interception = checkBashInterception(commandToCheck, toolNames, rules, rawCommand);
+		const interception = checkBashInterception(commandToCheck, toolNames, rules, rawCommand, shellName);
 		if (interception.block) return interception;
 	}
 	return undefined;
@@ -138,7 +155,16 @@ export function bashInterception(
 	name: string | undefined,
 	toolNames: string[],
 	toolCommands: ReadonlySet<string>,
+	shellName?: string,
 ): string | undefined {
-	const interception = bashInterceptionResult(settings, rawCommand, command, name, toolNames, toolCommands);
+	const interception = bashInterceptionResult(
+		settings,
+		rawCommand,
+		command,
+		name,
+		toolNames,
+		toolCommands,
+		shellName,
+	);
 	return interception?.message ?? (interception?.block ? "Command blocked" : undefined);
 }

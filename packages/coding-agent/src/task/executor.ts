@@ -126,6 +126,7 @@ import { normalizeSchema } from "../tools/jtd-to-json-schema";
 import { buildOutputValidator, summarizeValidationFailure } from "../tools/output-schema-validator";
 import { ToolAbortError } from "../tools/tool-errors";
 import { resetYieldTurnState } from "../tools/yield";
+import { activeShellToolName, isShellToolName } from "../tools/builtin-names";
 import { type EventBus, emitSubagentFrame } from "../utils/event-bus";
 import { trackLateCleanup } from "../utils/late-cleanup";
 import { isMainThread } from "../thread/identity";
@@ -5365,7 +5366,8 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
 		const backends = resolveEvalBackends({ settings } as ToolSession);
 		const expanded = toolNames.filter(name => name !== "exec");
 		if (backends.python || backends.js) expanded.push("eval");
-		expanded.push("bash");
+		// The shell tool this roster offers (fish in this fork); `bash` only when it names one.
+		expanded.push(activeShellToolName(toolNames) || "bash");
 		toolNames = Array.from(new Set(expanded));
 	}
 	// Agents that can start background work (`task`, `bash`) need `wait` to block on it;
@@ -5376,7 +5378,7 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
 		toolNames &&
 		!options.restrictToolNames &&
 		!toolNames.includes("wait") &&
-		(toolNames.includes("task") || toolNames.includes("bash"))
+		(toolNames.includes("task") || toolNames.some(isShellToolName))
 	) {
 		toolNames = [...toolNames, "wait"];
 	}
