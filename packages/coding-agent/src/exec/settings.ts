@@ -172,32 +172,6 @@ export const cfgBashAllowCompoundCommands = register({
 	},
 });
 
-export const cfgBashAutoBackgroundEnabled = register({
-	id: "bash.autoBackground.enabled",
-	protocolDefault: ["rpc"],
-	type: "boolean",
-	default: true,
-	ui: {
-		tab: "shell",
-		group: "Bash",
-		label: "Bash Auto-Background",
-		description: "Automatically background long-running bash commands and deliver the result later",
-	},
-});
-
-export const cfgBashReapBackground = register({
-	id: "bash.reapBackground",
-	type: "boolean",
-	default: true,
-	ui: {
-		tab: "shell",
-		group: "Bash",
-		label: "Reap Background Processes",
-		description:
-			"Remind the agent about processes its bash calls left running (`cmd &`, `nohup`) when it stops, and kill the `&` ones at session end unless registered as services; off in non-interactive runs (print, RPC, ACP)",
-	},
-});
-
 export const cfgBashGitGuard = register({
 	id: "bash.gitGuard",
 	type: "boolean",
@@ -356,10 +330,3 @@ export const cfgShellMinimizer = combine({
 
 /** Shell output minimizer configuration ({@link cfgShellMinimizer}). */
 export type ShellMinimizerSettings = SettingValueOf<typeof cfgShellMinimizer>;
-
-export const cfgBashAutoBackgroundThresholdMs = register({
-	id: "bash.autoBackground.thresholdMs",
-	protocolDefault: ["rpc"],
-	type: "number",
-	default: 60_000,
-});
