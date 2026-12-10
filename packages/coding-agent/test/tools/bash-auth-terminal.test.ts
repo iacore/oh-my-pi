@@ -78,6 +78,32 @@ describe("AuthTerminal", () => {
 		}
 	}, 20_000);
 
+	it("holds a second command until the first finishes", async () => {
+		const terminal = new AuthTerminal(() => ({
+			cwd: "/tmp",
+			env: { PATH: "/usr/bin:/bin", TERM: "dumb" },
+			cols: 80,
+			rows: 24,
+		}));
+		try {
+			const first = terminal.begin({ argv: ["/bin/sh", "-c", "sleep 0.2; echo first"], cwd: "/tmp" });
+			const firstChunks: string[] = [];
+			const firstDone = first.start(chunk => firstChunks.push(chunk));
+			const second = terminal.begin({ argv: ["/bin/sh", "-c", "echo second"], cwd: "/tmp" });
+			const secondChunks: string[] = [];
+			const secondDone = second.start(chunk => secondChunks.push(chunk));
+			const [firstResult, secondResult] = await Promise.all([firstDone, secondDone]);
+			expect(firstResult.exitCode).toBe(0);
+			expect(secondResult.exitCode).toBe(0);
+			// Overlapping calls queue on the one shell: neither run sees the other's output.
+			expect(firstChunks.join("")).toContain("first");
+			expect(firstChunks.join("")).not.toContain("second");
+			expect(secondChunks.join("")).toContain("second");
+		} finally {
+			terminal.dispose();
+		}
+	}, 20_000);
+
 	it("keeps each command's output and exit status its own", async () => {
 		const terminal = new AuthTerminal(() => ({
 			cwd: "/tmp",

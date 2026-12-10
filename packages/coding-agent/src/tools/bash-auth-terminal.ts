@@ -126,6 +126,7 @@ interface ActiveRun {
 	onChunk: (chunk: string) => void;
 	buffer: string;
 	started: boolean;
+	cancelled: boolean;
 	settle: (result: PtyRunResult) => void;
 }
 
@@ -133,6 +134,8 @@ export class AuthTerminal {
 	readonly #options: () => AuthTerminalStartOptions;
 	#session: PtySession | undefined;
 	#active: ActiveRun | undefined;
+	/** Settles when the last run began settles: one shell runs one command at a time. */
+	#queue: Promise<unknown> = Promise.resolve();
 	#serial = 0;
 
 	constructor(options: () => AuthTerminalStartOptions) {
@@ -159,7 +162,15 @@ export class AuthTerminal {
 		const settled = new Promise<PtyRunResult>(resolve => {
 			settle = resolve;
 		});
-		const run: ActiveRun = { nonce, line, onChunk: () => {}, buffer: "", started: false, settle };
+		const run: ActiveRun = {
+			nonce,
+			line,
+			onChunk: () => {},
+			buffer: "",
+			started: false,
+			cancelled: false,
+			settle,
+		};
 		let timer: NodeJS.Timeout | undefined;
 		let onAbort: (() => void) | undefined;
 		const finish = (result: PtyRunResult): void => {
@@ -172,30 +183,40 @@ export class AuthTerminal {
 		return {
 			session,
 			start: onChunk => {
-				if (this.#active !== undefined) throw new Error("the auth terminal is already running a command");
-				this.#active = run;
 				run.onChunk = onChunk;
-				if (options.signal?.aborted) {
-					finish({ exitCode: undefined, cancelled: true, timedOut: false });
-					return settled;
-				}
-				if (options.signal !== undefined) {
-					onAbort = () => {
-						this.#drop();
+				// One shell runs one command at a time: a call that arrives while another
+				// runs waits its turn instead of interleaving its output with it.
+				const started = this.#queue.then(() => {
+					if (run.cancelled) return settled;
+					this.#active = run;
+					if (options.signal?.aborted) {
 						finish({ exitCode: undefined, cancelled: true, timedOut: false });
-					};
-					options.signal.addEventListener("abort", onAbort, { once: true });
-				}
-				if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
-					timer = setTimeout(() => {
-						this.#drop();
-						finish({ exitCode: undefined, cancelled: true, timedOut: true });
-					}, options.timeoutMs);
-				}
-				session.write(`${line}\n`);
-				return settled;
+						return settled;
+					}
+					if (options.signal !== undefined) {
+						onAbort = () => {
+							this.#drop();
+							finish({ exitCode: undefined, cancelled: true, timedOut: false });
+						};
+						options.signal.addEventListener("abort", onAbort, { once: true });
+					}
+					if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
+						timer = setTimeout(() => {
+							this.#drop();
+							finish({ exitCode: undefined, cancelled: true, timedOut: true });
+						}, options.timeoutMs);
+					}
+					session.write(`${line}\n`);
+					return settled;
+				});
+				this.#queue = started.then(
+					() => undefined,
+					() => undefined,
+				);
+				return started;
 			},
 			kill: () => {
+				run.cancelled = true;
 				this.#drop();
 				finish({ exitCode: undefined, cancelled: true, timedOut: false });
 			},
