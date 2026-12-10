@@ -39,8 +39,10 @@ import { applyQueryConstraints, parseSearchQuery, scopeConstraints } from "./que
 import {
 	DEFAULT_WEB_SEARCH_TIMEOUT_SECONDS,
 	MAX_WEB_SEARCH_TIMEOUT_SECONDS,
+	getSearchProviderLabel,
 	SearchProviderError,
 	type SearchFailureDetail,
+	type SearchProviderId,
 	type SearchResponse,
 	type SearchResultDetails,
 } from "./types";
@@ -576,10 +578,26 @@ export async function runSearchQuery(
 /** Description without the X operators, for hosts without a model registry. */
 const plainDescription = prompt.render(webSearchDescription);
 
+/** Label of the engine the description advertises: the head of the `web` role chain. */
+function configuredEngineLabel(session: ToolSession): string | undefined {
+	const modelRegistry = session.modelRegistry;
+	if (!modelRegistry) return undefined;
+	try {
+		const pool = roleCandidatePool("web", session.settings, modelRegistry);
+		const head = resolveRoleChain("web", session.settings, pool)[0]?.model;
+		if (!head) return undefined;
+		// `web/<engine>` catalog models carry the engine in the id; hosted search rides a chat provider.
+		return getSearchProviderLabel((head.provider === "web" ? head.id : head.provider) as SearchProviderId);
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * Description rendered on first read with a model registry, then reused for
- * the process: re-checking xAI auth per read would rewrite the tool
- * description, and invalidate the prompt cache, whenever auth changes.
+ * the process: re-checking xAI auth or the configured engine per read would
+ * rewrite the tool description, and invalidate the prompt cache, whenever
+ * either changes.
  */
 let registryDescription: string | undefined;
 
@@ -607,11 +625,14 @@ export class WebSearchTool implements AgentTool<typeof webSearchSchema, SearchRe
 		this.#session = session;
 	}
 
-	/** Advertises X search operators when xAI credentials existed at the process's first read. */
+	/** Advertises the configured engine and X search operators when xAI credentials existed at the process's first read. */
 	get description(): string {
 		const modelRegistry = this.#session.modelRegistry;
 		if (!modelRegistry) return plainDescription;
-		registryDescription ??= prompt.render(webSearchDescription, { xSearch: xSearchAvailable(modelRegistry) });
+		registryDescription ??= prompt.render(webSearchDescription, {
+			xSearch: xSearchAvailable(modelRegistry),
+			engine: configuredEngineLabel(this.#session),
+		});
 		return registryDescription;
 	}
 
