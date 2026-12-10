@@ -76,7 +76,12 @@ import { quotePosixArgument } from "../utils/shell-quote";
 import type { ToolSession } from ".";
 import { owningSessionId } from "./session-id";
 import { canToolAllowAvoidPrompt, truncateForPrompt } from "./approval";
-import { type BashInteractiveResult, runInteractiveBashPty } from "./bash-interactive";
+import {
+	type BashInteractiveResult,
+	runAuthTerminalBashPty,
+	runInteractiveBashPty,
+	terminalEnv,
+} from "./bash-interactive";
 import type { ShellTrace } from "@oh-my-pi/pi-wire";
 import { applyPatchShellInput } from "./bash-apply-patch";
 import { hostCommandUrls, urlBacking } from "./bash-host-urls";
@@ -84,6 +89,7 @@ import { bashInterceptionResult, type InterceptionResult } from "./bash-intercep
 import { type BashRedirectPlan, planBashRedirect } from "./bash-redirect";
 import { rewriteGitWorktreeAdd } from "./bash-worktree-rewrite";
 import { authPromptRequired, bashNeedsAuthTerminal, canUseInteractiveBashPty } from "./bash-pty-selection";
+import { authTerminalFor, persistableAuthArgv } from "./bash-auth-terminal";
 import { resolveEvalBackends } from "./eval-backends";
 import { invalidateGithubCacheForBashCommand, invalidateGithubCacheForBashResult } from "./gh-cache-invalidation";
 import { serviceLogs, startService, type ServiceReady } from "../launch/services";
@@ -1554,6 +1560,43 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 		}
 	}
 
+	/**
+	 * Run one privileged command on the session's auth terminal.
+	 *
+	 * `doas` and `sudo` key the password they cache on the asking process's
+	 * parent, its session and its tty, so a terminal per call never lets that
+	 * cache apply and every privileged call asks again. The shell behind this
+	 * one is started once per agent session and kept, so the cache does apply.
+	 */
+	async #runOnAuthTerminal(
+		ui: Pick<NonNullable<AgentToolContext["ui"]>, "custom">,
+		run: {
+			command: string;
+			argv: readonly string[];
+			hostCwd: string;
+			sessionId: string | undefined;
+			sessionEnv: Record<string, string>;
+			timeoutMs: number | undefined;
+			signal: AbortSignal | undefined;
+			sanitizeOutput?: (text: string) => string;
+		},
+	): Promise<BashInteractiveResult> {
+		const terminal = authTerminalFor(run.sessionId ?? `process-${process.pid}`, () => ({
+			cwd: run.hostCwd,
+			env: terminalEnv(run.sessionEnv),
+			cols: 120,
+			rows: 40,
+		}));
+		return runAuthTerminalBashPty(ui, {
+			command: run.sanitizeOutput?.(run.command) ?? run.command,
+			run: terminal.begin({ argv: run.argv, cwd: run.hostCwd, timeoutMs: run.timeoutMs, signal: run.signal }),
+			timeoutMs: run.timeoutMs,
+			signal: run.signal,
+			allocateArtifact: this.session.allocateOutputArtifact,
+			sanitizeOutput: run.sanitizeOutput,
+		});
+	}
+
 	/** Service launch mode: live `launch.enabled` while `bash` itself is an active tool. */
 	get #launchEnabled(): boolean {
 		return cfgLaunchEnabled.get(this.session.settings) === true && (this.session.isToolActive?.(this.name) ?? true);
@@ -2322,6 +2365,11 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 		// through the interactive PTY exactly like an explicit `pty: true` call,
 		// so the user can answer the prompt.
 		const authPty = pty === undefined && bashNeedsAuthTerminal(command);
+		// The whole line as one privileged command, in words a POSIX shell
+		// re-reads exactly: it can run on the session's auth terminal, whose
+		// parent and tty stay the same and so let `doas`/`sudo` reuse the
+		// password they were already given.
+		const authArgv = authPty ? persistableAuthArgv(command) : undefined;
 		let ptyRequested = ptyRequestedFor(pty, command);
 
 		// URL paths resolve through the embedded shell's filesystem, within the
@@ -2938,18 +2986,29 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 					})
 			: undefined;
 		const result: BashResult | BashInteractiveResult = interactiveUi
-			? await this.#runOnTerminal(interactiveUi, {
-					command,
-					hostCwd,
-					urlCwd: virtualCwd,
-					sessionId,
-					sessionEnv,
-					timeoutMs,
-					signal,
-					mounts: await shellMounts(sessionResolveContext(this.session, { signal }), approvalTier),
-					shell: this.#shell?.shell,
-					sanitizeOutput,
-				})
+			? authArgv !== undefined
+				? await this.#runOnAuthTerminal(interactiveUi, {
+						command,
+						argv: authArgv,
+						hostCwd,
+						sessionId,
+						sessionEnv,
+						timeoutMs,
+						signal,
+						sanitizeOutput,
+					})
+				: await this.#runOnTerminal(interactiveUi, {
+						command,
+						hostCwd,
+						urlCwd: virtualCwd,
+						sessionId,
+						sessionEnv,
+						timeoutMs,
+						signal,
+						mounts: await shellMounts(sessionResolveContext(this.session, { signal }), approvalTier),
+						shell: this.#shell?.shell,
+						sanitizeOutput,
+					})
 			: // executeBash runs its OWN direnv preflight internally — pass the RAW
 				// command here so the unset prefix is not applied twice.
 				await executeBash(command, {
