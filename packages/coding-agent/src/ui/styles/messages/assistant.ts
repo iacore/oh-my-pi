@@ -26,7 +26,7 @@
 import type { UiNode } from "@oh-my-pi/pi-tui";
 import { type Block, defineRolePainter, type Hit, type PaintContext } from "@oh-my-pi/pi-tui/term/paint";
 import { paintImage } from "@oh-my-pi/pi-tui/term/painters/image";
-import { spinnerFrame } from "@oh-my-pi/pi-tui/term/painters/spinner";
+import { spinnerFrame, spinnerIndex } from "@oh-my-pi/pi-tui/term/painters/spinner";
 import { routedLinkSchemes } from "@oh-my-pi/pi-tui/term/painters/md";
 import {
 	type MarkdownLook,

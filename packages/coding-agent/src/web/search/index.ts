@@ -41,6 +41,7 @@ import {
 	DEFAULT_WEB_SEARCH_TIMEOUT_SECONDS,
 	MAX_WEB_SEARCH_TIMEOUT_SECONDS,
 	SEARCH_PROVIDER_LABELS,
+	getSearchProviderLabel,
 	SearchProviderError,
 	type SearchFailureDetail,
 	type SearchProviderId,

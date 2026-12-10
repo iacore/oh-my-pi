@@ -1277,7 +1277,6 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 			this.#patternPolicies().session.rules.some(rule => rule.approval === "allow");
 		return prompt.render(this.#descriptionTemplate, {
 			...this.#descriptionContext?.(this.session),
-			asyncEnabled: cfgAsyncEnabled.get(this.session.settings),
 			// The deadline an omitted `timeout` resolves to, after the `tools.maxTimeout` cap.
 			defaultTimeoutSec: clampTimeout("bash", undefined, cfgToolsMaxTimeout.get(this.session.settings)),
 			strictJobScope: !!this.session.strictJobScope,
@@ -2311,9 +2310,6 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
 				pendingNotices.push("[ready ignored: boolean; use ready.log or ready.port]");
 		} else if (ready !== undefined) {
 			pendingNotices.push("[ready ignored: needs name]");
-		}
-		if (name === undefined && asyncRequested && !cfgAsyncEnabled.get(this.session.settings)) {
-			throw new ToolError(`Async ${this.name} execution is disabled. Enable async.enabled to use async mode.`);
 		}
 		if (
 			notifySource !== undefined &&
