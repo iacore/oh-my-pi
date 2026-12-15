@@ -909,7 +909,7 @@ const MaterializedModel = type({
 	// configuration at request time, and their bundled rows carry "".
 	baseUrl: "string",
 	reasoning: "boolean",
-	input: "('text' | 'image' | 'video')[] > 0",
+	input: "('text' | 'image' | 'video' | 'audio')[] > 0",
 	"headers?": "undefined",
 	supportsComputerUseConfig: "boolean | null",
 	contextWindow: "number > 0 | null",

@@ -193,7 +193,9 @@ function parseCost(node: KdlNodeView): TokenCost {
 function parseInput(node: KdlNodeView): InputModality[] {
 	const input: InputModality[] = [];
 	for (const value of stringList(node)) {
-		if ((value !== "text" && value !== "image" && value !== "video") || input.includes(value)) malformed(node);
+		if ((value !== "text" && value !== "image" && value !== "video" && value !== "audio") || input.includes(value)) {
+			malformed(node);
+		}
 		input.push(value);
 	}
 	return input;

@@ -157,14 +157,6 @@ export function bashInterception(
 	toolCommands: ReadonlySet<string>,
 	shellName?: string,
 ): string | undefined {
-	const interception = bashInterceptionResult(
-		settings,
-		rawCommand,
-		command,
-		name,
-		toolNames,
-		toolCommands,
-		shellName,
-	);
+	const interception = bashInterceptionResult(settings, rawCommand, command, name, toolNames, toolCommands, shellName);
 	return interception?.message ?? (interception?.block ? "Command blocked" : undefined);
 }

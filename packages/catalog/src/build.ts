@@ -43,7 +43,10 @@ function objectPayload(value: unknown): object | undefined {
 
 /** Narrow a compiled `input-modalities` axis value to the model input union. */
 function isInputModalities(value: unknown): value is InputModality[] {
-	return Array.isArray(value) && value.every(entry => entry === "text" || entry === "image" || entry === "video");
+	return (
+		Array.isArray(value) &&
+		value.every(entry => entry === "text" || entry === "image" || entry === "video" || entry === "audio")
+	);
 }
 
 /**

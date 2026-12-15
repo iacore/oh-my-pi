@@ -29,6 +29,7 @@ import type {
 	TextContent,
 	ThinkingContent,
 	ToolCall,
+	UserContentBlock,
 } from "../types";
 import { normalizeSystemPrompts, normalizeToolCallId } from "../utils";
 import { clearStreamingPartialJson, kStreamingPartialJson } from "../utils/block-symbols";
@@ -53,7 +54,7 @@ import {
 	startTextOrThinkingBlock,
 } from "./google-shared";
 import { transformMessages } from "./transform-messages";
-import { NON_VISION_IMAGE_PLACEHOLDER } from "./vision-guard";
+import { flattenFallbackMediaBlocks, NON_VISION_IMAGE_PLACEHOLDER } from "./vision-guard";
 
 /** Default base URL; the model row's `baseUrl` (which includes the API version) wins. */
 export const GOOGLE_INTERACTIONS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -106,6 +107,7 @@ export interface InteractionsRequest {
 		max_output_tokens?: number;
 		stop_sequences?: string[];
 		tool_choice?: InteractionToolChoice;
+		stream_function_call_arguments?: boolean;
 	};
 	input: InteractionStep[];
 }
@@ -168,17 +170,14 @@ interface InteractionEvent {
 // Request
 // ---------------------------------------------------------------------------
 
-function userContent(
-	content: string | readonly (TextContent | ImageContent)[],
-	supportsImages: boolean,
-): InteractionContent[] {
+function userContent(content: string | readonly UserContentBlock[], supportsImages: boolean): InteractionContent[] {
 	if (typeof content === "string") {
 		const text = content.toWellFormed();
 		return text.trim() ? [{ type: "text", text }] : [];
 	}
 	const parts: InteractionContent[] = [];
 	let omittedImages = false;
-	for (const item of content) {
+	for (const item of flattenFallbackMediaBlocks(content)) {
 		if (item.type === "text") {
 			const text = item.text.toWellFormed();
 			if (text.trim()) parts.push({ type: "text", text });
@@ -192,16 +191,14 @@ function userContent(
 	return parts;
 }
 
-function toolResultValue(
-	content: readonly (TextContent | ImageContent)[],
-	supportsImages: boolean,
-): string | InteractionContent[] {
-	const text = content
+function toolResultValue(content: readonly UserContentBlock[], supportsImages: boolean): string | InteractionContent[] {
+	const flattened = flattenFallbackMediaBlocks(content);
+	const text = flattened
 		.filter((item): item is TextContent => item.type === "text")
 		.map(item => item.text)
 		.join("\n")
 		.toWellFormed();
-	const images = content.filter((item): item is ImageContent => item.type === "image");
+	const images = flattened.filter((item): item is ImageContent => item.type === "image");
 	if (images.length === 0) return text;
 	if (!supportsImages) return text ? `${text}\n${NON_VISION_IMAGE_PLACEHOLDER}` : NON_VISION_IMAGE_PLACEHOLDER;
 	const parts: InteractionContent[] = text ? [{ type: "text", text }] : [];
@@ -293,6 +290,7 @@ export function buildInteractionsRequest(
 			}))
 		: undefined;
 	const toolChoice = tools ? mapToolChoice(options.toolChoice) : undefined;
+	const streamCallArguments = tools && toolChoice !== "none" && model.compat.streamFunctionCallArguments;
 	return {
 		model: model.id,
 		store: false,
@@ -305,6 +303,7 @@ export function buildInteractionsRequest(
 			...(options.maxTokens !== undefined ? { max_output_tokens: options.maxTokens } : {}),
 			...(options.stopSequences?.length ? { stop_sequences: [...options.stopSequences] } : {}),
 			...(toolChoice ? { tool_choice: toolChoice } : {}),
+			...(streamCallArguments ? { stream_function_call_arguments: true } : {}),
 		},
 		input: convertInteractionSteps(model, context),
 	};
