@@ -24,9 +24,10 @@ async function loadPluginManager() {
 /**
  * Reload the interactive session's plugin runtime: invalidate fs/plugin-root
  * caches, rediscover skills, file slash commands, and task agents, reset the
- * capability cache, and reconnect MCP servers (rebinding the session's MCP
- * tools). Shared by `/reload`'s TUI handler and the `handle`-adapter's
- * `reloadPlugins` hook so both honor the command's documented reload scope.
+ * capability cache, rebuild the system prompt with refreshed prompt files, and
+ * reconnect MCP servers (rebinding the session's MCP tools). Shared by
+ * `/reload`'s TUI handler and the `handle`-adapter's `reloadPlugins` hook so
+ * both honor the command's documented reload scope.
  * Extension hooks, tools, and modules are bound once at session creation and
  * are not rebuilt here; changing them requires restarting omp.
  */
@@ -42,6 +43,7 @@ export async function reloadTuiPluginState(ctx: InteractiveModeContext): Promise
 		const { MCPCommandController } = await import("../modes/controllers/mcp-command-controller");
 		await new MCPCommandController(ctx).reloadServers();
 	}
+	await ctx.session.reloadSystemPrompt();
 }
 
 const QUICK_START = "/marketplace add anthropics/claude-plugins-official";
@@ -363,18 +365,19 @@ export const BUILTIN_MARKETPLACE_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpec>
 		name: "reload",
 		aliases: ["reload-plugins"],
 		icon: "restart",
-		description: "Reload skills, commands, agents, and MCP servers (restart for extension hooks/tools)",
-		acpDescription: "Reload skills, commands, and MCP servers (restart for extension hooks/tools)",
+		description:
+			"Reload system prompt, skills, commands, agents, and MCP servers (restart for extension hooks/tools)",
+		acpDescription: "Reload system prompt, skills, commands, and MCP servers (restart for extension hooks/tools)",
 		handle: async (_command, runtime) => {
 			await runtime.reloadPlugins();
 			await runtime.output(
-				"Reloaded skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
+				"Reloaded the system prompt, skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
 			);
 		},
 		handleTui: thenClear(async ctx => {
 			await reloadTuiPluginState(ctx);
 			ctx.showStatus(
-				"Reloaded skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
+				"Reloaded the system prompt, skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
 			);
 		}),
 	},

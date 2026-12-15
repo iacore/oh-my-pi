@@ -410,6 +410,8 @@ export interface AgentSessionConfig {
 	convertToLlm?: (messages: AgentMessage[], model: Model | undefined) => Message[] | Promise<Message[]>;
 	/** System prompt builder that can consider tool availability. */
 	rebuildSystemPrompt?: SystemPromptRebuilder;
+	/** Re-resolves prompt files for `/reload` before the base prompt is rebuilt. */
+	reloadSystemPromptInputs?: () => Promise<void>;
 	/** Sources of the initial base prompt, as returned by `buildSystemPrompt`. */
 	systemPromptSources?: SystemPromptSources;
 	/** Tool catalog the initial base prompt renders, as returned by `buildSystemPrompt`. */

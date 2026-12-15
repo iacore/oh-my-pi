@@ -844,6 +844,15 @@ export interface CreateAgentSessionOptions {
 	/** Already-loaded text appended through the bundled system prompt templates. */
 	appendSystemPrompt?: string;
 	/**
+	 * Re-resolves CLI prompt files for `/reload`. Returned fields replace the cached
+	 * values; `undefined` clears them.
+	 */
+	reloadSystemPromptInputs?: (cwd: string) => Promise<{
+		customSystemPrompt?: string;
+		systemPromptTemplate?: string;
+		appendSystemPrompt?: string;
+	}>;
+	/**
 	 * Already-loaded title-generation system prompt override (typically
 	 * {@link discoverTitleSystemPromptFile} → {@link resolvePromptInput}). When
 	 * set, every automatic session-title generation path on this session — the
@@ -4833,6 +4842,21 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			if (!own || own.size === 0) return hosted;
 			return new Map([...own, ...hosted].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
 		};
+		let promptInputs = {
+			customSystemPrompt: options.customSystemPrompt,
+			systemPromptTemplate: options.systemPromptTemplate,
+			appendSystemPrompt: options.appendSystemPrompt,
+		};
+		const reloadSystemPromptInputs = async (): Promise<void> => {
+			const reload = options.reloadSystemPromptInputs;
+			if (!reload) return;
+			const next = await reload(sessionManager.getCwd());
+			promptInputs = {
+				customSystemPrompt: next.customSystemPrompt,
+				systemPromptTemplate: next.systemPromptTemplate,
+				appendSystemPrompt: next.appendSystemPrompt,
+			};
+		};
 		const rebuildSystemPrompt: SystemPromptRebuilder = async (
 			toolNames,
 			tools,
@@ -4996,7 +5020,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 					appendParts.push(`### ${srvName}\n${truncated}`);
 				}
 			}
-			const appendPrompt = composeAppendPrompt(appendParts, options.appendSystemPrompt);
+			const appendPrompt = composeAppendPrompt(appendParts, promptInputs.appendSystemPrompt);
 			// Owned/in-band tool dialects (non-native) require the full functions-
 			// namespace catalog; native tool calling lets the compact name list suffice.
 			const nativeTools = resolveDialect(cfgToolsFormat.get(settings), agent?.state.model ?? model) === undefined;
@@ -5052,8 +5076,8 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				toolCommandDocs: toolCommandPromptDocs
 					? renderToolCommandPromptDocs(toolCommandPromptDocs, routedCatalogNames)
 					: "",
-				resolvedCustomPrompt: options.customSystemPrompt,
-				systemPromptTemplate: options.systemPromptTemplate,
+				resolvedCustomPrompt: promptInputs.customSystemPrompt,
+				systemPromptTemplate: promptInputs.systemPromptTemplate,
 				modelSystemPromptTemplates: systemPromptTemplatePatterns.get(settings),
 				skills: cfgSkillful.get(settings) ? (session?.promptSkills ?? skills) : [],
 				hiddenSkills: hiddenSkillNames,
@@ -6146,6 +6170,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			advisorStreamFn: settingsAwareStreamFn,
 			convertToLlm: convertToLlmFinal,
 			rebuildSystemPrompt,
+			reloadSystemPromptInputs,
 			systemPromptSources,
 			systemPromptToolCatalog,
 			getToolCommandEntries: () => (toolSession.toolCommands ? toolCommandEntries(toolSession.toolCommands) : []),

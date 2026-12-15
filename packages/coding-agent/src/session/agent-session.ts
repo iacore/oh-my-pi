@@ -1480,6 +1480,8 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	 *  generation path. Refresh via {@link AgentSession.setTitleSystemPrompt} when
 	 *  the session cwd changes. */
 	#titleSystemPrompt: string | undefined;
+	/** Re-resolves prompt files (SYSTEM.md, SYSTEM_TEMPLATE.md, APPEND_SYSTEM.md) for `/reload`. */
+	#reloadSystemPromptInputs: (() => Promise<void>) | undefined;
 	/** Name the session from the operator's messages (see {@link AgentSessionConfig.autoTitle}). */
 	readonly #autoTitle: boolean;
 	/** The host shows this session's title (see {@link AgentSessionConfig.showsTitle}). */
@@ -3075,6 +3077,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		// session `serviceTier` that drives `/fast` and OpenAI/Anthropic priority.
 		this.agent.serviceTierResolver = model => this.#models.effectiveServiceTier(model);
 		this.#titleSystemPrompt = config.titleSystemPrompt;
+		this.#reloadSystemPromptInputs = config.reloadSystemPromptInputs;
 		this.#autoTitle = config.autoTitle === true;
 		this.#showsTitle = this.#autoTitle || config.showsTitle === true;
 		this.#transformContext = config.transformContext ?? (messages => messages);
@@ -9277,6 +9280,15 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	/** Rebuilds the stable base prompt, optionally discarding a stale asynchronous rebuild. */
 	refreshBaseSystemPrompt(commitIf?: () => boolean): Promise<void> {
 		return this.#tools.refreshBaseSystemPrompt(commitIf);
+	}
+
+	/**
+	 * `/reload`: re-resolves prompt files (SYSTEM.md, SYSTEM_TEMPLATE.md, APPEND_SYSTEM.md)
+	 * from disk and rebuilds the base system prompt.
+	 */
+	async reloadSystemPrompt(): Promise<void> {
+		await this.#reloadSystemPromptInputs?.();
+		await this.#tools.refreshBaseSystemPrompt();
 	}
 
 	/** Replaces connected MCP tools, enabling new names without changing existing selections. */

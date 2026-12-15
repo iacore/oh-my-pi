@@ -425,6 +425,7 @@ class FakeAgentSession {
 	setActiveToolsByName(_toolNames: string[]): void {}
 	setMcpServerInstructionsSource(_source: unknown): void {}
 	async refreshSkillsAndCommands(): Promise<void> {}
+	async reloadSystemPrompt(): Promise<void> {}
 	async reload(): Promise<void> {}
 	async sendCustomMessage(_message: string, _options?: unknown): Promise<void> {}
 	async sendUserMessage(_content: string, _options?: unknown): Promise<void> {}

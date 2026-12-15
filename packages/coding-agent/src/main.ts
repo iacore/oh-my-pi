@@ -1760,6 +1760,36 @@ export async function buildSessionOptions(
 
 	applyResolvedSystemPromptInputs(options, resolvedSystemPrompt, resolvedAppendPrompt);
 	if (resolvedSystemPromptTemplate !== undefined) options.systemPromptTemplate = resolvedSystemPromptTemplate;
+	options.reloadSystemPromptInputs = async (sessionCwd: string) => {
+		const reloadedOverride =
+			parsed.systemPrompt === undefined && parsed.systemPromptTemplate === undefined
+				? await discoverSystemPromptOverride(sessionCwd)
+				: undefined;
+		const reloadedSystemPromptSource =
+			parsed.systemPrompt ?? (reloadedOverride?.kind === "text" ? reloadedOverride.path : undefined);
+		const reloadedTemplatePath =
+			parsed.systemPromptTemplate ?? (reloadedOverride?.kind === "template" ? reloadedOverride.path : undefined);
+		const reloadedAppendPromptSource =
+			parsed.appendSystemPrompt ??
+			findConfigFile("APPEND_SYSTEM.md", { user: false, cwd: sessionCwd }) ??
+			findConfigFile("APPEND_SYSTEM.md", { user: true, cwd: sessionCwd });
+		const [reloadedSystemPrompt, reloadedAppendPrompt, reloadedSystemPromptTemplate] = await Promise.all([
+			reloadedOverride?.kind === "text"
+				? Promise.resolve(reloadedOverride.content)
+				: resolvePromptInput(reloadedSystemPromptSource, "system prompt"),
+			resolvePromptInput(reloadedAppendPromptSource, "append system prompt", { expandAtImports: true }),
+			reloadedOverride?.kind === "template" && parsed.systemPromptTemplate === undefined
+				? Promise.resolve(reloadedOverride.content)
+				: reloadedTemplatePath === undefined
+					? Promise.resolve(undefined)
+					: loadSystemPromptTemplateFile(reloadedTemplatePath),
+		]);
+		return {
+			customSystemPrompt: reloadedSystemPrompt,
+			systemPromptTemplate: reloadedSystemPromptTemplate,
+			appendSystemPrompt: reloadedAppendPrompt,
+		};
+	};
 	// First-input titling and replan-driven title refresh both read this one field.
 	if (titleSystemPrompt) options.titleSystemPrompt = titleSystemPrompt;
 

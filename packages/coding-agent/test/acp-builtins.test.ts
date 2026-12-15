@@ -68,6 +68,7 @@ function createRuntime() {
 		dispose: async () => {},
 		setTitleSystemPrompt: () => {},
 		refreshSkillsAndCommands: async () => {},
+		reloadSystemPrompt: async () => {},
 		refreshProjectScope: async () => {},
 		isFastModeEnabled: () => session.fastMode,
 		isUltrafastModeEnabled: () => false,
@@ -313,7 +314,7 @@ describe("ACP builtin slash commands", () => {
 		expect(await run("/reload", runtime)).toEqual(CONSUMED);
 		expect(reloads).toBe(1);
 		expect(output).toEqual([
-			"Reloaded skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
+			"Reloaded the system prompt, skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
 		]);
 	});
 

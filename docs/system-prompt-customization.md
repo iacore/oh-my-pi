@@ -39,7 +39,7 @@ Without an explicit custom source, discovery is project-first, then user-level. 
 
 The native user path follows the active profile: with `omp --profile work`, `~/.omp/agent` becomes `~/.omp/profiles/work/agent`. `PI_CONFIG_DIR` changes the native config-directory name. Both capability discovery (`SYSTEM.md`, `SYSTEM_TEMPLATE.md`) and the shared config-base lookup (`APPEND_SYSTEM.md`, `TITLE_SYSTEM.md`, which searches only `<cwd>/.omp/` and the agent directory) resolve the native user base through `getAgentDir()`, so in the default profile `PI_CODING_AGENT_DIR` relocates all four; named profiles ignore it. An explicit CLI flag or programmatic API option still wins over every discovered file. See [Configuration usage](./config-usage.md) for the shared config-directory contract.
 
-`--system-prompt-template <path>` is a strict file path: a missing, unreadable, empty, or malformed template is an error, never a literal prompt. An empty discovered `SYSTEM_TEMPLATE.md` is skipped (the discovered literal, if any, already won discovery). Malformed templates discovered directly by `buildSystemPrompt()` warn and render the bundled prompt. CLI discovery forwards the loaded source as an explicit SDK template, so a malformed discovered template fails CLI startup. A same-scope literal always wins discovery, so a malformed template beside a literal is never rendered. Discovered templates are read once through capability discovery; later runtime rebuilds re-render that in-memory source.
+`--system-prompt-template <path>` is a strict file path: a missing, unreadable, empty, or malformed template is an error, never a literal prompt. An empty discovered `SYSTEM_TEMPLATE.md` is skipped (the discovered literal, if any, already won discovery). Malformed templates discovered directly by `buildSystemPrompt()` warn and render the bundled prompt. CLI discovery forwards the loaded source as an explicit SDK template, so a malformed discovered template fails CLI startup. A same-scope literal always wins discovery, so a malformed template beside a literal is never rendered. Discovered templates are read through capability discovery; normal runtime rebuilds re-render that in-memory source, while `/reload` re-reads the discovered files and rebuilds the full system prompt.
 
 ### Text or file resolution
 
@@ -81,6 +81,8 @@ user-supplied text, the text is rendered under its own `## User Instructions` he
 so it cannot read as a trailing paragraph of a server-owned section. On its own — no
 generated block — the append text is emitted unchanged, without a heading.
 
+`/reload` re-reads `APPEND_SYSTEM.md` (along with discovered `SYSTEM.md` and `SYSTEM_TEMPLATE.md`) and rebuilds the full system prompt.
+
 ## Inputs by session type
 
 Which automatic inputs reach each kind of session. An input applies only when it exists or is enabled, and Personality means the default template's personality block. Advisors build a dedicated prompt that also carries memory instructions and the shared and per-advisor instructions; `@path` imports in `WATCHDOG.md` are expanded.
@@ -115,7 +117,7 @@ The language uses a Jinja-style subset plus three extensions: loop separators, n
  
 Values inserted into a template are data, not a second template pass: template-looking text inside `toolCommandDocs`, context files, tool descriptions, or other values is not recursively rendered.
 
-Treat both sides of this boundary as prompt input. Protect template files like other system-level configuration, and review workspace, extension, MCP, and mounted tool command descriptions before treating them as trusted policy; a dynamic command summary is third-party text. The CLI reads a template file once at launch. Programmatic raw source is already in memory. Later runtime prompt rebuilds re-render that in-memory source with current live data and settings, but do not re-read a changed file; restart OMP after editing the file.
+Treat both sides of this boundary as prompt input. Protect template files like other system-level configuration, and review workspace, extension, MCP, and mounted tool command descriptions before treating them as trusted policy; a dynamic command summary is third-party text. The CLI and discovered-file routes read prompt sources at startup. Programmatic raw source is already in memory. Normal runtime prompt rebuilds re-render those in-memory sources with current live data and settings; `/reload` re-reads the discovered `SYSTEM.md`, `SYSTEM_TEMPLATE.md`, and `APPEND_SYSTEM.md` files (and CLI prompt file paths when the reloader is wired), then rebuilds the full system prompt.
 
 ## Plain-text and template contracts
 

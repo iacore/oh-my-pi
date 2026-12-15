@@ -23,7 +23,7 @@ const ROOTS: EffectiveExtensionRoots = { explicit: [], mode: "merge", configured
 
 const harness = (cwd: string, refreshSkillState: () => Promise<void>, extra: object = {}) =>
 	tuiSlash({
-		session: { effectiveExtensionRoots: ROOTS },
+		session: { effectiveExtensionRoots: ROOTS, reloadSystemPrompt: async () => {} },
 		sessionManager: { getCwd: () => cwd },
 		settings: Settings.isolated({}),
 		refreshSkillState,
