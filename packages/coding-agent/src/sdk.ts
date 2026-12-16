@@ -3017,6 +3017,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 				return session?.hiddenSkillNames;
 			},
 			refreshSkills: () => session.reloadSkills(),
+			reloadPluginState: () => session.reloadPluginState(),
 			skillRediscoveryHost: () => session.skillRediscoveryHost(),
 			rules: allRules,
 			activeRules: [...rulebookRules, ...alwaysApplyRules, ...ttsrManager.getRules()],

@@ -9291,6 +9291,24 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		await this.#tools.refreshBaseSystemPrompt();
 	}
 
+	/**
+	 * Plugin-state half of `/reload`: invalidates plugin-root caches, rediscovers task
+	 * agents, reloads skills, slash commands and prompt files (rebuilding the base
+	 * system prompt), and reconnects MCP servers this session owns.
+	 */
+	async reloadPluginState(): Promise<MCPLoadResult | undefined> {
+		const cwd = this.sessionManager.getCwd();
+		const { clearPluginRootsAndCaches, resolveActiveProjectRegistryPath } = await import("../discovery/helpers");
+		const projectPath = await resolveActiveProjectRegistryPath(cwd);
+		clearPluginRootsAndCaches(projectPath ? [projectPath] : undefined);
+		const { refreshAgentDiscovery } = await import("../task");
+		await refreshAgentDiscovery(cwd, this.effectiveExtensionRoots);
+		await this.refreshSkillsAndCommands();
+		const mcp = await this.reloadMCPServers();
+		await this.reloadSystemPrompt();
+		return mcp;
+	}
+
 	/** Replaces connected MCP tools, enabling new names without changing existing selections. */
 	refreshMCPTools(mcpTools: CustomTool[]): Promise<void> {
 		return this.#tools.refreshMCPTools(mcpTools);

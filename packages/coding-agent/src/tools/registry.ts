@@ -83,6 +83,7 @@ import { MemoryReflectTool } from "./memory-reflect";
 import { MemoryRetainTool } from "./memory-retain";
 import { wrapToolWithMetaNotice } from "./output-meta";
 import { ReadTool } from "./read";
+import { ReloadTool } from "./reload";
 import { type PlanProposalHandler, specialToolCommands } from "./resolve";
 import { SecurityScanTool } from "./security-scan";
 import { supportsExternalThinking, ThinkTool } from "./think";
@@ -504,6 +505,12 @@ export interface ToolSession {
 	 * agent refreshes its own tool list mid-session.
 	 */
 	reloadMCP?: () => Promise<MCPLoadResult>;
+	/**
+	 * Reload this session's plugin state like `/reload`: prompt files, skills, slash
+	 * commands, task agents, and owned MCP servers. Resolves with the MCP load result
+	 * when the session owns a manager, else `undefined`.
+	 */
+	reloadPluginState?: () => Promise<MCPLoadResult | undefined>;
 	/** Local protocol root to propagate to nested subagents and eval-created agents. */
 	localProtocolOptions?: LocalProtocolOptions;
 	/** Settings instance for passing to subagents */
@@ -688,6 +695,7 @@ export const BUILTIN_TOOLS: Record<BuiltinToolName, ToolFactory> = {
 	reflect: MemoryReflectTool.createIf,
 	learn: LearnTool.createIf,
 	manage_skill: ManageSkillTool.createIf,
+	reload: s => ReloadTool.createIf(s),
 };
 
 export const HIDDEN_TOOLS: Record<HiddenToolName, ToolFactory> = {
@@ -918,6 +926,7 @@ async function buildBuiltinToolPlan(
 			);
 		}
 		if (name === "task") return canUseTaskTool(session);
+		if (name === "reload") return (session.taskDepth ?? 0) === 0 && session.advisor !== true;
 		return true;
 	};
 	if (includeYield && requestedTools && !requestedTools.includes("yield")) {

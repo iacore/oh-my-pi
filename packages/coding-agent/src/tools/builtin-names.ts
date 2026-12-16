@@ -33,6 +33,7 @@ export const BUILTIN_TOOL_NAMES = [
 	"reflect",
 	"learn",
 	"manage_skill",
+	"reload",
 ] as const;
 
 export type BuiltinToolName = (typeof BUILTIN_TOOL_NAMES)[number];
@@ -79,6 +80,10 @@ export const BUILTIN_TOOL_HELP: Record<BuiltinToolName, BuiltinToolHelp> = {
 	memory_edit: { summary: "Edit or forget long-term memories", defaultState: "off" },
 	learn: { summary: "Capture reusable lessons in long-term memory", defaultState: "off" },
 	manage_skill: { summary: "Create, update, or delete managed skills", defaultState: "off" },
+	reload: {
+		summary: "Reload system prompt, skills, commands, task agents, and MCP servers",
+		defaultState: "on",
+	},
 	security_scan: { summary: "Run security scans", defaultState: "off" },
 };
 
