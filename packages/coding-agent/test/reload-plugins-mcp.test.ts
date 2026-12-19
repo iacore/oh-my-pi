@@ -1,5 +1,5 @@
 /**
- * Regressions for `/reload` runtime surfaces that must update without a process restart: MCP
+ * Regressions for `/reload keep` runtime surfaces that must update without a process restart: MCP
  * reconnect/rebinding (#7189), task-agent descriptions published to existing tools (#7940), and the reported
  * reload scope (#7260).
  */
@@ -23,38 +23,43 @@ const EXTENSION_ROOTS: EffectiveExtensionRoots = {
 	configuredLevel: "user",
 };
 
-/** Runs `/reload` against a fake interactive context and returns its spies. */
-async function runReload(cwd: string, settingsValues: Record<string, unknown> = {}, command = "/reload") {
+/** Runs `/reload keep` against a fake interactive context and returns its spies. */
+async function reloadPlugins(cwd: string, settingsValues: Record<string, unknown> = {}) {
 	const mcpTools = [{ name: "mcp__srv_do" }];
 	const mcpManager = {
 		disconnectAll: vi.fn(async () => {}),
 		discoverAndConnect: vi.fn(async (_options?: unknown) => ({ errors: new Map<string, string>() })),
 		getTools: vi.fn(() => mcpTools),
 	};
+	const settings = Settings.isolated(settingsValues);
+	const sessionManager = { getCwd: () => cwd };
 	const session = {
+		agentKind: "main",
+		headChangeHeld: false,
+		sessionManager,
+		settings,
 		effectiveExtensionRoots: EXTENSION_ROOTS,
 		getEvalPreludes: () => [],
 		getActiveToolNames: () => [],
 		refreshMCPTools: vi.fn(async (_tools: unknown) => {}),
 		setMCPPromptCommands: vi.fn((_commands: unknown) => {}),
-		reloadSystemPrompt: vi.fn(async () => {}),
 	};
 	const showStatus = vi.fn((_message: string) => {});
 	const ctx = {
 		mcpManager,
 		session,
-		sessionManager: { getCwd: () => cwd },
-		settings: Settings.isolated(settingsValues),
+		sessionManager,
+		settings,
 		refreshSkillState: vi.fn(async () => {}),
 		refreshSlashCommandState: vi.fn(async () => {}),
 		showStatus,
 		composer: { clearDraft: vi.fn(() => {}) },
 	} as never as InteractiveModeContext;
-	expect(await executeBuiltinSlashCommand(command, { ctx })).toBe(true);
+	expect(await executeBuiltinSlashCommand("/reload keep", { ctx })).toBe(true);
 	return { mcpManager, session, mcpTools, showStatus };
 }
 
-describe("/reload runtime refresh", () => {
+describe("/reload keep runtime refresh", () => {
 	let projectDir = "";
 
 	beforeEach(async () => {
@@ -69,29 +74,20 @@ describe("/reload runtime refresh", () => {
 	});
 
 	test("reconnects MCP servers, rebinds tools, clears stale prompt commands, and reports the reload scope", async () => {
-		const { mcpManager, session, mcpTools, showStatus } = await runReload(projectDir);
+		const { mcpManager, session, mcpTools, showStatus } = await reloadPlugins(projectDir);
 
 		expect(mcpManager.disconnectAll).toHaveBeenCalledTimes(1);
 		expect(mcpManager.discoverAndConnect).toHaveBeenCalledTimes(1);
 		expect(session.refreshMCPTools.mock.calls).toEqual([[mcpTools]]);
 		expect(session.setMCPPromptCommands.mock.calls).toEqual([[[]]]);
-		expect(session.reloadSystemPrompt).toHaveBeenCalledTimes(1);
 		expect(showStatus).toHaveBeenCalledTimes(1);
-		expect(showStatus).toHaveBeenCalledWith(
-			"Reloaded the system prompt, skills, slash commands, task agents, and MCP servers. Extension hooks and tools are unchanged; restart omp to apply their changes.",
-		);
-	});
-
-	test("keeps /reload-plugins working as an alias", async () => {
-		const { mcpManager, session } = await runReload(projectDir, {}, "/reload-plugins");
-
-		expect(mcpManager.disconnectAll).toHaveBeenCalledTimes(1);
-		expect(mcpManager.discoverAndConnect).toHaveBeenCalledTimes(1);
-		expect(session.reloadSystemPrompt).toHaveBeenCalledTimes(1);
+		const status = showStatus.mock.calls[0]?.[0];
+		expect(status).toContain("Reloaded; the model already has the current context.");
+		expect(status).toContain("Extension hooks and tools are unchanged; restart omp");
 	});
 
 	test("honors mcp.enableProjectConfig=false so opted-out project servers are not started on reload", async () => {
-		const { mcpManager } = await runReload(projectDir, { "mcp.enableProjectConfig": false });
+		const { mcpManager } = await reloadPlugins(projectDir, { "mcp.enableProjectConfig": false });
 
 		expect(mcpManager.discoverAndConnect.mock.calls).toEqual([
 			[expect.objectContaining({ enableProjectConfig: false })],
@@ -114,7 +110,7 @@ describe("/reload runtime refresh", () => {
 		expect(taskTool.description).toContain("VERSION_ONE");
 
 		await Bun.write(agentFile, agent("VERSION_TWO"));
-		await runReload(projectDir);
+		await reloadPlugins(projectDir);
 
 		expect(taskTool.description).toContain("VERSION_TWO");
 		expect(taskTool.description).not.toContain("VERSION_ONE");

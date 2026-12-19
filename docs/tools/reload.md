@@ -7,7 +7,7 @@
 - Entry: `packages/coding-agent/src/tools/reload.ts`
 - Session hook: `packages/coding-agent/src/session/agent-session.ts` (`reloadPluginState`)
 - Session wiring: `packages/coding-agent/src/sdk.ts` (`toolSession.reloadPluginState`)
-- Slash command of the same scope: `packages/coding-agent/src/slash-commands/builtin-marketplace.ts` (`reloadTuiPluginState`)
+- Slash command of the same scope: `packages/coding-agent/src/slash-commands/builtin-lifecycle.ts` (`handleReload`)
 
 ## Registration / Visibility
 
@@ -31,14 +31,13 @@ No fields: the schema is an empty object.
 
 1. `AgentSession.reloadPluginState()` resolves the active project registry path and calls `clearPluginRootsAndCaches(...)`, invalidating plugin-root discovery caches.
 2. It calls `refreshAgentDiscovery(cwd, effectiveExtensionRoots)` so task-agent definitions are rediscovered.
-3. `refreshSkillsAndCommands()` resets the capability cache, reloads skills and file slash commands, rebuilds the base prompt, and notifies command-metadata listeners (the TUI autocomplete rebuilds from that notification).
-4. `reloadMCPServers()` reconnects every configured MCP server the session owns and rebinds the session's MCP tools; unknown/disabled managers resolve `undefined`.
-5. `reloadSystemPrompt()` re-resolves prompt files (`SYSTEM.md`, `SYSTEM_TEMPLATE.md`, `APPEND_SYSTEM.md`, CLI prompt paths) and rebuilds the base system prompt.
-6. The tool formats the MCP result and returns.
+3. `reloadMCPServers()` reconnects every configured MCP server the session owns and rebinds the session's MCP tools; unknown/disabled managers resolve `undefined`.
+4. `foldHead(() => refreshSkillsAndCommands())` drops discovery caches, reloads skills and file slash commands, re-reads prompt files (`SYSTEM.md`, `SYSTEM_TEMPLATE.md`, `APPEND_SYSTEM.md`, CLI prompt paths), rebuilds the base system prompt, and notifies command-metadata listeners.
+5. The tool formats the MCP result and returns.
 
 ## Side Effects
 
-- Session state: capability cache reset, skills and slash-command list replaced, base system prompt rebuilt, task-agent discovery refreshed, owned MCP servers reconnected and MCP tools rebound.
+- Session state: capability cache reset, skills and slash-command list replaced, base system prompt rebuilt (forced fold even while the cache is warm), task-agent discovery refreshed, owned MCP servers reconnected and MCP tools rebound.
 - Filesystem: reads prompt files, skills, commands, agent definitions, and MCP config; writes nothing.
 - Network: the MCP reconnect performs whatever server connections the configured servers require.
 - Not reloaded: extension modules, hooks, and registered extension tools stay as loaded at session creation.

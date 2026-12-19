@@ -27,8 +27,9 @@ const RUNTIME_ONLY_PROVIDERS = new Set([
 	"lithosai",
 	"bifrost",
 	"modal",
-	// KDL seeds served at runtime (factory-droid `bundle="never"`; the others gain rows at the next regen).
-	"factory-droid",
+	// Stencil Cloud's account-authenticated omp pass roster; its judges are `bundle="never"` seeds.
+	"stencil",
+	// KDL seeds served at runtime (they gain rows at the next regen).
 	"refuseless",
 	"cloudflare-workers-ai",
 	// 千问AI平台 is seed-served until the next models.json regen (its `/models` roster is authoritative at runtime).

@@ -12,7 +12,7 @@ const model: Model<"openai-completions"> = buildModel({
 	baseUrl: "https://api.deepseek.com/v1",
 	id: "deepseek-v4-pro",
 	reasoning: false,
-	compat: { ...base.compatConfig, stripDeepseekSpecialTokens: true },
+	compat: base.compatConfig,
 } as ModelSpec<"openai-completions">);
 
 const CONTEXT: Context = { messages: [{ role: "user", content: "hi", timestamp: 0 }] };
