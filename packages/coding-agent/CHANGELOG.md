@@ -7,6 +7,12 @@
 - Pasted or dropped video attachments now reach models that declare video input (Qwen4-Max and Qwen4-35B-A3B on QwenCloud Token Plan and 千问AI平台, and Qwen4 rows on OpenRouter) as the media itself; every other model keeps the contact-sheet preview. Inline video is capped at 10 MB of base64 text, the provider's Data URL limit.
 - Tern can move the session from the folder in its composer bar: the directory picked there runs through `/move`
 - Opt-in `providers.webSearchProviderChoice` lets the model pick one search engine from your configured web chain per `web_search` call; a picked engine fails instead of falling back ([#21775](https://github.com/can1357/oh-my-pi/pull/21775) by [@Xytronix](https://github.com/Xytronix))
+
+### Changed
+
+- Viewing a finished or parked subagent keeps its transcript on screen instead of returning to its parent or the main session; aborted and removed agents still return.
+- `/tan` cards in Tern start folded to one line; click the line to expand.
+
 ## [19.8.4] - 2026-12-19
 
 ### Changed

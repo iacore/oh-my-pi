@@ -330,6 +330,8 @@ export interface AgentViewSession extends AgentSessionHandle {
 	readonly isAutoThinking: boolean;
 	/** Whether a compaction is in progress. */
 	readonly isCompacting: boolean;
+	/** Whether the local session has begun disposal (mirrors and stubs may omit it). */
+	readonly isDisposed?: boolean;
 	/** Speculative compaction state. */
 	readonly compactionSpeculation: "idle" | "running" | "armed";
 	/** Subscribe to speculative-compaction state changes; returns the unsubscribe function. */

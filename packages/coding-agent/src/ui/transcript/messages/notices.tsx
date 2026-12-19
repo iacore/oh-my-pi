@@ -254,8 +254,8 @@ export function TangentDispatch(props: { details?: Partial<BackgroundTanDispatch
 
 /**
  * A finished `/tan` breadcrumb (or a tangent's reply to a message from Main), never shown to the
- * model: natively the tangent's card with its report in full ({@link TanNote}), one compact line
- * in a text terminal. The card folds in place; its other acts go to `tangents`.
+ * model: natively the tangent's card, folded to one line until opened ({@link TanNote}), one
+ * compact line in a text terminal. The card folds in place; its other acts go to `tangents`.
  */
 export function TangentResult(props: { details?: Partial<TanResultDetails>; tangents?: TangentView }): JSXNode {
 	const details = props.details;
@@ -283,7 +283,7 @@ export function TangentResult(props: { details?: Partial<TanResultDetails>; tang
 		work ? { text: `${symbols.symbol("format.dash")} ${work}`, color: "dim" } : undefined,
 		duration ? { text: `(${duration})`, color: "dim" } : undefined,
 	];
-	const folded = signal(false);
+	const folded = signal(true);
 	const onAction = (act: string, value: string | undefined): void => {
 		const { name: verb, ref } = actionRef(act, value);
 		switch (verb) {

@@ -55,11 +55,6 @@ export class SessionFocusController {
 	#focusRequestSeq = 0;
 	/** Agent last reported through `agent_view_changed`; undefined for the main session. */
 	#shownAgentId: string | undefined;
-	/**
-	 * When the focused agent's last run handed its result over, if that run was already over when
-	 * the view focused it: only a later handover ends the agent.
-	 */
-	#handedOverAt: number | undefined;
 
 	constructor(
 		private ctx: InteractiveModeContext,
@@ -115,8 +110,6 @@ export class SessionFocusController {
 			++this.#attachGeneration;
 			this.#focusedAgentId = id;
 			this.#attachedSession = session;
-			const ref = this.registry.get(id);
-			this.#handedOverAt = ref?.status === "running" ? undefined : ref?.lifecycle?.acceptedAt;
 			this.#registryUnsubscribe ??= this.registry.onChange(e => this.#onRegistryEvent(e));
 			attachment = this.#attach(session);
 			this.#focusAttachment = attachment;
@@ -197,17 +190,14 @@ export class SessionFocusController {
 	}
 
 	/**
-	 * How `event` ends the focused agent: `gone`, `parked`, `aborted`, or `done` once a run handed
-	 * its result over to whoever gave it the work. A run that hands nothing over (a reply to what
-	 * the user sent it from the view) keeps the view. Undefined while it is still on.
+	 * How `event` ends the focused agent: `gone` or `aborted`. A finished agent becomes idle and
+	 * later parks, and stays in view so the user can keep reading its transcript; only a killed
+	 * agent returns to its parent or Main. Undefined while the view should stay.
 	 */
 	#ended(event: RegistryEvent): string | undefined {
 		const ref = event.ref;
 		if (event.type === "removed") return "gone";
-		if (event.type === "status_changed" && (ref.status === "parked" || ref.status === "aborted")) return ref.status;
-		// The handover may land before the run's end (`status_changed`) or after it (`metadata_changed`).
-		const handedOverAt = ref.lifecycle?.acceptedAt;
-		if (ref.status === "idle" && handedOverAt !== undefined && handedOverAt !== this.#handedOverAt) return "done";
+		if (event.type === "status_changed" && ref.status === "aborted") return ref.status;
 		return undefined;
 	}
 

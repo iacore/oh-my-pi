@@ -2,9 +2,10 @@
  * Tangents (`/tan`) in Main's transcript (Tern). While a tangent runs, its card rides the
  * transcript's end (the dock's `tangents` slot, {@link TangentsModel}) with the call in flight or
  * the last lines it thinks or writes; once its job ends, its `tan-result` breadcrumb draws the card
- * with the report in full (`ui/transcript/messages/notices`). A `/tan` dispatch draws its card the
- * moment the user sends it ({@link TangentFeed.dispatch}): named by pulsing dots until the small
- * model names its agent, then the agent's own, under the same key so it does not arrive twice.
+ * folded to one line until opened (`ui/transcript/messages/notices`). Cards start folded. A `/tan`
+ * dispatch draws its card the moment the user sends it ({@link TangentFeed.dispatch}): named by
+ * pulsing dots until the small model names its agent, then the agent's own, under the same key
+ * so it does not arrive twice.
  *
  * A click on a card's head points the composer at the tangent, as a `/btw` note's does: plain
  * drafts go to it as the user's messages (it revives when parked) until Esc, a press outside the
@@ -30,8 +31,6 @@ import { assistantText } from "./view-model/overlays/copy-targets";
 
 /** Characters of what a tangent thinks or writes its card keeps: about three lines. */
 const STREAM_TAIL_CHARS = 320;
-/** Running cards shown open; older ones fold to their line until the user opens them. */
-const OPEN_CARDS = 2;
 /** How long stream deltas coalesce before the cards rebuild (ms). */
 const STREAM_COALESCE_MS = 120;
 /** A dispatch's card body while its agent is named. */
@@ -106,8 +105,7 @@ export class TangentFeed {
 	readonly #known = new Set<string>();
 	readonly #live = new Map<string, Live>();
 	readonly #asked = new Map<string, Asked>();
-	/** Running cards the user folded, and auto-folded ones the user opened. */
-	readonly #folded = new Set<string>();
+	/** Tangents the user opened; every other card stays folded to one line. */
 	readonly #opened = new Set<string>();
 	/** `/tan` dispatches naming their agent, by card key. */
 	readonly #dispatches = new Map<string, { readonly work: string; readonly start: number }>();
@@ -181,7 +179,7 @@ export class TangentFeed {
 		runs.sort((a, b) => a.start - b.start);
 		const focus = this.#focus.peek();
 		this.#model.cards.set(
-			runs.map(({ key, id, start, work }, index): TanCard => {
+			runs.map(({ key, id, start, work }): TanCard => {
 				const age = Math.max(0, now - start);
 				if (id === undefined) {
 					return {
@@ -190,7 +188,7 @@ export class TangentFeed {
 						work: oneLine(work),
 						age,
 						body: STARTING,
-						folded: false,
+						folded: true,
 						focused: false,
 					};
 				}
@@ -201,7 +199,7 @@ export class TangentFeed {
 					work: oneLine(work),
 					age,
 					body: this.#body(id, now),
-					folded: this.#folded.has(id) || (index < runs.length - OPEN_CARDS && !this.#opened.has(id)),
+					folded: !this.#opened.has(id),
 					focused: focus === id,
 				};
 			}),
@@ -222,11 +220,9 @@ export class TangentFeed {
 				this.#focus.set(undefined);
 				break;
 			case "tan.fold":
-				this.#folded.add(id);
 				this.#opened.delete(id);
 				break;
 			case "tan.expand":
-				this.#folded.delete(id);
 				this.#opened.add(id);
 				break;
 			case "tan.open":

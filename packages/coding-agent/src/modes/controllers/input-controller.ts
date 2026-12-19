@@ -2250,7 +2250,16 @@ export class InputController {
 		images?: ImageContent[],
 		imageLinks?: (string | undefined)[],
 	): Promise<void> {
-		const target = this.ctx.viewSession;
+		let target = this.ctx.viewSession;
+		if (target.isDisposed && this.ctx.focusedAgentId) {
+			try {
+				await this.ctx.focusAgentSession(this.ctx.focusedAgentId);
+				target = this.ctx.viewSession;
+			} catch (error) {
+				this.ctx.showError(error instanceof Error ? error.message : String(error));
+				return;
+			}
+		}
 		const draftText = this.ctx.composer.text();
 		if (!text && !images?.length && !richText?.length) {
 			if (target.isStreaming && target.hasInterruptibleInput) {

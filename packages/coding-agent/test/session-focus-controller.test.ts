@@ -275,10 +275,10 @@ describe("SessionFocusController", () => {
 		]);
 	});
 
-	it("reports each attached view change to extensions, and parking the focused agent returns to its parent (#16546)", async () => {
+	it("reports each attached view change to extensions, and parking the focused agent keeps its view (#16546)", async () => {
 		const h = makeHarness();
-		const parent = h.sub("Parent", { sessionId: "parent-session" });
-		h.sub("Worker", { sessionId: "worker-session" }, "Parent");
+		h.sub("Parent", { sessionId: "parent-session" });
+		const worker = h.sub("Worker", { sessionId: "worker-session" }, "Parent");
 
 		await h.controller.focusAgent("Worker");
 		await h.controller.focusAgent("Worker");
@@ -286,11 +286,7 @@ describe("SessionFocusController", () => {
 		await h.controller.unfocus();
 		await h.controller.unfocus();
 		await h.controller.focusAgent("Worker");
-		// The reactive return is fire-and-forget: wait for the report it ends with.
-		const returned = Promise.withResolvers<void>();
-		h.onExtensionEvent(returned.resolve);
 		h.registry.setStatus("Worker", "parked");
-		await returned.promise;
 		await flushAsync();
 
 		const change = (agentId: string | undefined, previousAgentId: string | undefined, sessionId: string) => ({
@@ -304,16 +300,16 @@ describe("SessionFocusController", () => {
 			change("Parent", "Worker", "parent-session"),
 			change(undefined, "Parent", "main-session"),
 			change("Worker", undefined, "worker-session"),
-			change("Parent", "Worker", "parent-session"),
 		]);
-		expect(h.controller.focusedAgentId).toBe("Parent");
-		expect(h.log.setSession.at(-1)).toEqual([parent.session, "Parent"]);
+		expect(h.controller.focusedAgentId).toBe("Worker");
+		expect(h.controller.target).toBe(worker.session);
+		expect(h.log.setSession.at(-1)).toEqual([worker.session, "Worker"]);
 	});
 
-	it("a viewed agent that ends returns to its live parent, else to the main session", async () => {
+	it("a viewed agent that finishes or parks stays in view; a stopped one returns to its live parent, else to main", async () => {
 		const h = makeHarness();
-		const parent = h.sub("Parent");
-		h.sub("Worker", {}, "Parent");
+		h.sub("Parent");
+		const worker = h.sub("Worker", {}, "Parent");
 		/** Run `end` and wait for the view the controller returns to. */
 		const ending = async (end: () => void) => {
 			const returned = Promise.withResolvers<void>();
@@ -323,19 +319,17 @@ describe("SessionFocusController", () => {
 		};
 
 		await h.controller.focusAgent("Worker");
-		// Its run handed its result over: it is done.
-		await ending(() => h.registry.markResultAccepted("Worker"));
-		expect(h.controller.focusedAgentId).toBe("Parent");
-		expect(h.controller.target).toBe(parent.session);
-
-		// Opened after it finished, a reply to the user's own message hands nothing over: the view stays.
-		await h.controller.focusAgent("Worker");
-		h.registry.setStatus("Worker", "running");
-		h.registry.setStatus("Worker", "idle");
+		// Its run handed its result over: it is done, still readable in place.
+		h.registry.markResultAccepted("Worker");
+		await flushAsync();
+		expect(h.controller.focusedAgentId).toBe("Worker");
+		expect(h.controller.target).toBe(worker.session);
+		// Later parking the finished agent leaves its transcript on screen.
+		h.registry.setStatus("Worker", "parked");
 		await flushAsync();
 		expect(h.controller.focusedAgentId).toBe("Worker");
 
-		// A parked parent is not revived for it.
+		// A parked parent is not revived for it when the viewed worker is stopped.
 		await h.controller.unfocus();
 		h.registry.setStatus("Parent", "parked");
 		await h.controller.focusAgent("Worker");
@@ -344,7 +338,7 @@ describe("SessionFocusController", () => {
 		expect(h.controller.target).toBeUndefined();
 	});
 
-	it("a focus pending when the viewed agent ends lands after the return to its parent", async () => {
+	it("a focus pending when the viewed agent is removed lands after the return to its parent", async () => {
 		const parent = makeSessionStub();
 		const worker = makeSessionStub();
 		const slow = Promise.withResolvers<AgentSession>();
@@ -359,7 +353,7 @@ describe("SessionFocusController", () => {
 		const slowFocus = h.controller.focusAgent("Slow");
 		const returned = Promise.withResolvers<void>();
 		h.onExtensionEvent(returned.resolve);
-		h.registry.markResultAccepted("Worker");
+		h.registry.unregister("Worker");
 		await returned.promise;
 		expect(h.controller.focusedAgentId).toBe("Parent");
 

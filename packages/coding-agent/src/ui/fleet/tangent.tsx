@@ -186,7 +186,7 @@ export function TanNote(props: { readonly card: TanCard }): JSXNode {
 				align="center"
 				gap="sm"
 				title="Show this tangent"
-				actions={{ click: `tan.expand=${id}` }}
+				actions={id === undefined ? {} : { click: `tan.expand=${id}` }}
 			>
 				<icon key="chev" name="chev-r" />
 				<text
